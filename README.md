@@ -217,10 +217,10 @@ backbone (`selective.py`), or stop the script with a list (`aggregation.py`).
 
 ```bibtex
 @inproceedings{csr2026calibrating,
-title={Calibrating LLMs with Semantic-level Reward},
-author={Yu, Fengfei and Niu, Ruijia and Wu, Dongxia and Ma, Yian and Yu, Rose},
-booktitle={NeurIPS},
-year={2026}
+  title     = {Calibrating LLMs with Semantic-level Reward},
+  author    = {Yu, Fengfei and Niu, Ruijia and Wu, Dongxia and Ma, Yian and Yu, Rose},
+  booktitle = {NeurIPS},
+  year      = {2026}
 }
 ```
 
