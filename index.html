@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CSR | Calibrating LLMs with Semantic-level Reward</title>
+    <meta
+      name="description"
+      content="CSR trains a language model so that agreement among its sampled answers signals correctness. Compare sampled answers from five methods, then see calibration results on four QA datasets."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Calibrating LLMs with Semantic-level Reward" />
+    <meta
+      property="og:description"
+      content="CSR trains a language model so that agreement among its sampled answers signals correctness. NeurIPS 2026."
+    />
+    <meta property="og:url" content="https://rose-stl-lab.github.io/Semantic_Calibration/" />
+    <meta
+      property="og:image"
+      content="https://rose-stl-lab.github.io/Semantic_Calibration/docs/static/images/overview.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23195bbb'/%3E%3Cg fill='white'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Ccircle cx='20' cy='12' r='4'/%3E%3Ccircle cx='16' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <style>
+      /* Modern CSS Variables for consistent theming */
+      :root {
+        --primary-color: #2563eb;
+        --primary-hover: #1d4ed8;
+        --secondary-color: #64748b;
+        --accent-color: #0ea5e9;
+        --text-primary: #1e293b;
+        --text-secondary: #64748b;
+        --text-light: #94a3b8;
+        --background-primary: #ffffff;
+        --background-secondary: #f8fafc;
+        --background-accent: #f1f5f9;
+        --border-color: #e2e8f0;
+        --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --gradient-accent: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        --gradient-subtle: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+        --border-radius: 12px;
+        --border-radius-lg: 16px;
+        --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      body {
+        font-family:
+          "Inter",
+          "Segoe UI",
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        color: var(--text-primary);
+        line-height: 1.6;
+        font-size: 16px;
+        background-color: var(--background-primary);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* Modern Button Styles */
+      .button {
+        border-radius: var(--border-radius) !important;
+        font-weight: 600 !important;
+        transition: var(--transition) !important;
+        border: 2px solid transparent !important;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .button.is-dark {
+        background: var(--text-primary) !important;
+        border: none !important;
+        color: white !important;
+        box-shadow: var(--shadow-md);
+      }
+
+      .button.is-dark:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+        background: var(--primary-color) !important;
+      }
+      .link-block a {
+        margin: 8px 4px;
+      }
+
+      .dnerf {
+        font-variant: small-caps;
+      }
+
+      /* Hero Section Modernization */
+      .hero {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .hero.is-light {
+        background: var(--background-secondary);
+        border-top: 1px solid var(--border-color);
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .hero-body {
+        padding: 4rem 1.5rem;
+      }
+
+      .teaser .hero-body {
+        padding-top: 2rem;
+        padding-bottom: 4rem;
+      }
+
+      .teaser {
+        font-family: "Segoe UI", Arial, sans-serif;
+      }
+
+      /* Publication Content Styling */
+      .publication-title {
+        font-family: "Segoe UI", Arial, sans-serif !important;
+        font-weight: 700 !important;
+        color: var(--text-primary) !important;
+        margin-bottom: 2rem !important;
+        line-height: 1.1 !important;
+      }
+      .publication-authors {
+        font-family: "Segoe UI", Arial, sans-serif !important;
+        font-weight: 500;
+        margin-bottom: 1.5rem;
+      }
+
+      .publication-authors a {
+        color: var(--primary-color) !important;
+        text-decoration: none;
+        font-weight: 600;
+        transition: var(--transition);
+        position: relative;
+      }
+
+      .publication-authors a::after {
+        content: "";
+        position: absolute;
+        width: 0;
+        height: 2px;
+        bottom: -2px;
+        left: 0;
+        background: var(--gradient-accent);
+        transition: var(--transition);
+      }
+
+      .publication-authors a:hover::after {
+        width: 100%;
+      }
+
+      .publication-authors a:hover {
+        color: var(--primary-hover) !important;
+      }
+
+      .author-block {
+        display: inline-block;
+        margin-right: 0.5rem;
+      }
+      .eql-cntrb {
+        font-size: 0.875rem;
+        color: var(--text-light);
+        font-style: italic;
+      }
+
+      /* Section Titles */
+      .title.is-3 {
+        font-family: "Segoe UI", Arial, sans-serif !important;
+        font-weight: 700 !important;
+        color: var(--text-primary);
+        margin-bottom: 2rem !important;
+        position: relative;
+        padding-bottom: 1rem;
+      }
+
+      .title.is-3::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 60px;
+        height: 3px;
+        background: var(--gradient-accent);
+        border-radius: 2px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      figure,
+      blockquote {
+        margin: 0;
+      }
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        font-size: 17px;
+      }
+      :root {
+        --gradient-accent: linear-gradient(90deg, #2563eb, #22b5cf);
+        --primary-color: #195bbb;
+        --text-light: #576779;
+      }
+      a {
+        color: var(--primary-color);
+        text-underline-offset: 3px;
+      }
+      .container {
+        max-width: 960px;
+        margin: 0 auto;
+      }
+      .has-text-centered,
+      .title {
+        text-align: center;
+      }
+      .hero-body {
+        padding: 46px 22px 0;
+      }
+      .publication-title {
+        font-size: clamp(31px, 4vw, 49px);
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+      .publication-title strong {
+        color: #185ccc;
+      }
+      .publication-authors {
+        font-size: 19px;
+        line-height: 1.6;
+        text-wrap: balance;
+        margin-bottom: 12px;
+      }
+      .author-block {
+        margin: 0 3px;
+      }
+      sup {
+        font-size: 0.68em;
+        line-height: 0;
+      }
+      .affiliation {
+        font-size: 18px;
+        font-weight: 500;
+      }
+      .venue {
+        color: #175dbd;
+        font-weight: 700;
+      }
+      .eql-cntrb {
+        margin: 3px auto 13px;
+      }
+      .publication-links {
+        display: flex;
+        justify-content: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .link-block a.button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 15px;
+        text-decoration: none;
+        padding: 9px 17px;
+        margin: 0;
+        border-radius: 24px !important;
+      }
+      .button svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .teaser .hero-body {
+        padding: 32px 15px 40px;
+      }
+      img {
+        max-width: 100%;
+        height: auto;
+        display: block;
+        margin: auto;
+      }
+      figcaption {
+        max-width: 820px;
+        margin: 15px auto 0;
+        text-align: center;
+        font-size: 17px;
+        color: #354562;
+        text-wrap: pretty;
+      }
+      .section {
+        padding: 52px 22px;
+      }
+      .section .container {
+        max-width: 850px;
+      }
+      .title.is-3 {
+        font-size: clamp(27px, 3.5vw, 34px);
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+      }
+      h3 {
+        font-size: 23px;
+        line-height: 1.25;
+        margin: 22px 0 10px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 16px;
+      }
+      p:last-child {
+        margin-bottom: 0;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      small,
+      .meta,
+      .caption {
+        color: #50617a;
+        font-size: 15px;
+      }
+      .meta {
+        text-transform: uppercase;
+        font-weight: 600;
+        font-size: 13px;
+        letter-spacing: 0.025em;
+      }
+      .reference,
+      [aria-label="Training route"] {
+        background: white;
+        padding: 24px;
+        border: 1px solid #dbe4f1;
+        border-radius: 14px;
+        margin: 18px 0;
+      }
+      .radio {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      label {
+        font-size: 15px;
+        cursor: pointer;
+        display: inline-block;
+        padding: 8px 14px;
+        font-weight: 600;
+        background: #edf2fb;
+        color: #364964;
+        border-radius: 8px;
+      }
+      input:focus-visible + label {
+        outline: 3px solid #639bec;
+      }
+      input:checked + label {
+        background: var(--primary-color);
+        color: white;
+      }
+      .run {
+        display: none;
+        padding-top: 18px;
+      }
+      details {
+        padding: 16px 0;
+        border-top: 1px solid #dbe4f1;
+      }
+      summary {
+        cursor: pointer;
+        color: #195bbb;
+        font-weight: 600;
+      }
+      details[open] summary {
+        margin-bottom: 16px;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 32px;
+      }
+      .pair h3 {
+        margin-top: 6px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+        margin: 15px 0 23px;
+      }
+      td,
+      th {
+        text-align: right;
+        border-bottom: 1px solid #dbe4f1;
+        padding: 10px 8px;
+      }
+      th:first-child {
+        text-align: left;
+      }
+      thead {
+        font-size: 14px;
+        color: #465874;
+        background: #e9eff8;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      .bar {
+        display: grid;
+        grid-template-columns: 100px 1fr 60px;
+        gap: 10px;
+        align-items: center;
+        margin: 8px 0;
+        font-size: 15px;
+      }
+      .bar i {
+        width: var(--w);
+        background: #8aa5c2;
+        height: 13px;
+        border-radius: 3px;
+      }
+      .bar + .bar i {
+        background: #2563eb;
+      }
+      pre {
+        padding: 20px;
+        background: #edf2fa;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      .footer {
+        font-size: 14px;
+        text-align: center;
+        padding: 32px 20px;
+        color: #52637a;
+        background: #f8fafc;
+      }
+      @media (max-width: 650px) {
+        .hero-body {
+          padding: 30px 15px 0;
+        }
+        .publication-title {
+          margin-bottom: 20px !important;
+        }
+        .publication-authors {
+          font-size: 15px;
+        }
+        .affiliation {
+          font-size: 16px;
+        }
+        .eql-cntrb {
+          font-size: 13px;
+        }
+        .link-block a.button {
+          font-size: 14px;
+          padding: 7px 12px;
+        }
+        .publication-links {
+          gap: 6px;
+        }
+        .section {
+          padding: 34px 14px;
+        }
+        .teaser .hero-body {
+          padding: 25px 10px;
+        }
+        .pair {
+          display: block;
+        }
+        .reference,
+        [aria-label="Training route"] {
+          padding: 12px;
+        }
+        label {
+          font-size: clamp(11px, 3.3vw, 14px);
+          padding: 8px 5px;
+        }
+        td,
+        th {
+          font-size: 13px;
+          padding: 8px 4px;
+        }
+        figcaption {
+          font-size: 15px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .button {
+          transition: none !important;
+        }
+      }
+
+      .examples,
+      .comparison,
+      .transfer {
+        display: grid;
+        gap: 14px;
+        margin: 24px 0;
+      }
+      .examples {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .examples article {
+        border: 1px solid #dee6f0;
+        background: linear-gradient(var(--tint), white 42%);
+        border-radius: 12px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .supported {
+        --ink: #087057;
+        --tint: #e4f7ee;
+      }
+      .refuted {
+        --ink: #ac3038;
+        --tint: #fff0ee;
+      }
+      .neutral {
+        --ink: #485978;
+        --tint: #edf2fa;
+      }
+      .verdict {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .verdict small {
+        font-size: 12px;
+        font-weight: 500;
+      }
+      h4 {
+        font-size: 19px;
+        line-height: 1.3;
+        margin: 10px 0 14px;
+      }
+      .examples b {
+        display: block;
+        font-size: 13px;
+        color: #51627a;
+      }
+      .reason {
+        border-top: 1px solid #dae2eb;
+        padding-top: 13px;
+        margin-top: auto;
+        color: var(--ink);
+      }
+      .comparison {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+      .comparison > div {
+        padding: 18px;
+        margin: 0;
+        min-width: 0;
+      }
+      .comparison h4 {
+        margin-top: 0;
+      }
+      .reference {
+        background: #f5f8fc;
+      }
+      .reference-caption {
+        color: #486481;
+        font-size: 14px;
+        margin: 0;
+        padding: 9px 0;
+      }
+      .comparison label {
+        font-size: 14px;
+        padding: 8px 9px;
+      }
+      .ref,
+      .run {
+        font-size: 16px;
+        line-height: 1.65;
+      }
+      .meta {
+        margin-bottom: 12px;
+      }
+      .transfer {
+        grid-template-columns: 1fr 76px 1fr;
+        gap: 8px;
+        align-items: center;
+      }
+      .transfer svg {
+        width: 100%;
+        display: block;
+      }
+      .bridge {
+        text-align: center;
+        color: #3a5878;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .bridge:after {
+        content: "⟶";
+        display: block;
+        font-size: 32px;
+      }
+      pre {
+        line-height: 1.6;
+        border-radius: 12px;
+      }
+      #bibtex {
+        font-family: Consolas, monospace;
+      }
+      @media (max-width: 850px) {
+        .examples,
+        .comparison,
+        .transfer {
+          grid-template-columns: 1fr;
+        }
+        .transfer {
+          max-width: 480px;
+          margin: auto;
+        }
+        .bridge:after {
+          content: "↓";
+          font-size: 22px;
+        }
+        .comparison label {
+          font-size: clamp(11px, 3vw, 14px);
+          padding: 8px 4px;
+        }
+        .comparison > div {
+          padding: 12px;
+        }
+        pre {
+          font-size: clamp(11px, 3vw, 13px);
+          padding: 10px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        @keyframes reveal {
+          from {
+            opacity: 0;
+            transform: translateY(14px);
+          }
+          to {
+            opacity: 1;
+            transform: none;
+          }
+        }
+        .enter {
+          animation: reveal 0.62s ease-out both;
+        }
+        .enter:focus-within,
+        .enter:target {
+          animation: none;
+        }
+      }
+
+      /* Additions for the CSR page */
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .affiliation {
+        text-wrap: balance;
+      }
+      .affiliation span {
+        display: inline-block;
+        margin: 0 5px;
+      }
+      .bar i,
+      .meter,
+      .meter i,
+      .clusters i,
+      label,
+      .button {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .rollouts {
+        position: relative;
+        margin: 24px 0;
+      }
+      .rollouts .comparison {
+        margin: 18px 0 0;
+      }
+      #m-base:checked ~ .comparison .m-base,
+      #m-rlvr:checked ~ .comparison .m-rlvr,
+      #m-rd:checked ~ .comparison .m-rd,
+      #m-rlcr:checked ~ .comparison .m-rlcr,
+      #m-csr:checked ~ .comparison .m-csr {
+        display: block;
+      }
+      .question {
+        background: white;
+        border: 1px solid #dbe4f1;
+        border-radius: 14px;
+      }
+      .question h4 {
+        margin-bottom: 6px;
+      }
+      .gold {
+        font-size: 15px;
+        color: #50617a;
+        margin: 0;
+      }
+      .score {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin: 0 0 6px;
+        font-size: 15px;
+      }
+      .score strong {
+        font-size: 28px;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .meter {
+        height: 9px;
+        border-radius: 5px;
+        background: #e4ebf5;
+        margin-bottom: 14px;
+        overflow: hidden;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        width: var(--w);
+        background: var(--primary-color);
+      }
+      .clusters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+      .clusters span {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 5px;
+        border: 1px solid #aebfd6;
+        border-radius: 12px;
+      }
+      .clusters i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+      .clusters i.ok {
+        background: #0a8265;
+      }
+      .clusters i.no {
+        background: #c4454c;
+      }
+      .answers {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      .answers li {
+        display: grid;
+        grid-template-columns: 18px 1fr auto;
+        gap: 6px;
+        padding: 6px 0;
+        border-top: 1px solid #e5ebf4;
+      }
+      .answers .ok {
+        color: #087057;
+      }
+      .answers .no {
+        color: #ac3038;
+      }
+      .formula {
+        text-align: center;
+        font-size: 19px;
+        margin: 20px 0;
+        padding: 14px 10px;
+        background: white;
+        border: 1px solid #dbe4f1;
+        border-radius: 12px;
+      }
+      .formula sub {
+        font-size: 0.66em;
+      }
+      .bar + .bar i {
+        background: #8aa5c2;
+      }
+      .bar.ours i {
+        background: #2563eb;
+      }
+      .bar.ours {
+        font-weight: 600;
+      }
+      .highlight {
+        background: #edf4ff;
+      }
+      td strong {
+        color: #14499a;
+      }
+      .scroll table {
+        min-width: 680px;
+      }
+      .plots {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin: 18px 0 10px;
+      }
+      .plots a {
+        flex: 0 0 calc(33.33% - 8px);
+      }
+      .plots.two a {
+        flex-basis: calc(50% - 6px);
+      }
+      td {
+        white-space: nowrap;
+      }
+      @media (max-width: 850px) {
+        .transfer {
+          margin: 0 auto 16px;
+        }
+        .scroll td,
+        .scroll th {
+          font-size: 14px;
+          padding: 8px 5px;
+        }
+      }
+      @media (max-width: 650px) {
+        .pair > div + div {
+          margin-top: 22px;
+        }
+        td {
+          font-size: 12px;
+          padding: 8px 3px;
+        }
+        .plots a {
+          flex-basis: calc(50% - 6px);
+        }
+        .formula {
+          font-size: 16px;
+        }
+        .bar {
+          grid-template-columns: 52px 1fr 48px;
+        }
+        .rollouts > label {
+          font-size: 14px;
+          padding: 8px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section class="hero">
+      <div class="hero-body">
+        <div class="container has-text-centered">
+          <h1 class="title is-1 publication-title">Calibrating LLMs with <strong>Semantic-level Reward</strong></h1>
+          <div class="publication-authors">
+            <span class="author-block"><a href="https://alvinyu025.github.io/">Fengfei Yu</a><sup>1*</sup>,</span>
+            <span class="author-block">Ruijia Niu<sup>1*</sup>,</span>
+            <span class="author-block">Dongxia Wu<sup>2‡</sup>,</span>
+            <span class="author-block"
+              ><a href="https://sites.google.com/view/yianma/home">Yian Ma</a><sup>1</sup>,</span
+            >
+            <span class="author-block"><a href="https://roseyu.com/">Rose Yu</a><sup>1†</sup></span>
+          </div>
+          <div class="affiliation">
+            <span><sup>1</sup> University of California San Diego</span>
+            <span><sup>2</sup> Mohamed bin Zayed University of Artificial Intelligence</span>
+          </div>
+          <div class="affiliation"><span class="venue">NeurIPS 2026</span></div>
+          <div class="eql-cntrb">
+            <sup>*</sup> Equal contribution &nbsp; <sup>†</sup> Corresponding author &nbsp; <sup>‡</sup> Work done
+            during post-doc at Stanford
+          </div>
+          <div class="publication-links">
+            <span class="link-block"
+              ><a href="https://arxiv.org/pdf/2605.15588" class="button is-dark"
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M5 2h9l5 5v15H5z M14 2v6h5 M8 12h8 M8 16h6" /></svg
+                >Paper</a
+              ></span
+            >
+            <span class="link-block"
+              ><a href="https://github.com/Rose-STL-Lab/Semantic_Calibration" class="button is-dark"
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 3l-4 18" /></svg
+                >Code</a
+              ></span
+            >
+            <span class="link-block"
+              ><a href="https://neurips.cc/virtual/2026/poster/154784" class="button is-dark"
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 4h18v12H3z M12 16v5 M8 21h8 M7 12l3-3 3 2 4-4" /></svg
+                >Poster</a
+              ></span
+            >
+            <span class="link-block"
+              ><a href="#rollouts" class="button is-dark"
+                ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4z M10 8l6 4-6 4z" /></svg
+                >Demo</a
+              ></span
+            >
+            <span class="link-block"
+              ><a href="#cite" class="button is-dark"
+                ><svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M10 5q-4 0-4 3v2l-3 2 3 2v2q0 3 4 3 M14 5q4 0 4 3v2l3 2-3 2v2q0 3-4 3" /></svg
+                >BibTeX</a
+              ></span
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="hero teaser">
+      <div class="container">
+        <div class="hero-body">
+          <figure>
+            <a href="docs/static/images/overview.png"
+              ><img
+                src="docs/static/images/overview.png"
+                width="1708"
+                height="749"
+                alt="CSR samples K rollouts for a question, scores each one with a correctness reward and a semantic calibration reward based on its agreement with the other rollouts, then updates the policy with group-relative advantages."
+            /></a>
+            <figcaption>
+              <strong>CSR</strong> rewards correct answers for agreeing with each other and incorrect answers for
+              disagreeing. Agreement among a model’s own samples then tells you how far to trust it.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+    <section class="section hero is-light">
+      <div class="container">
+        <h2 class="title is-3">Abstract</h2>
+        <p>
+          A language model should be confident when it is right and uncertain when it is wrong. Reinforcement
+          learning on correctness alone does not teach this, because a confident mistake earns the same zero as a
+          hesitant one. Recent methods train the model to state a confidence score, but that score is tied to the
+          wording of the output and changes between answers that mean the same thing.
+        </p>
+        <p>
+          Calibration with Semantic Reward (CSR) trains the answers instead of a stated score. It adds a reward for
+          semantic agreement among correct rollouts and disagreement among incorrect ones. Confidence is then read
+          from how much the sampled answers agree. Across three model families and four open-ended QA datasets, CSR
+          lowers average calibration error (ECE) by <strong>up to 57%</strong> and raises average AUROC by
+          <strong>up to 12%</strong> over the base model. Over methods that verbalize confidence, the gains reach
+          <strong>45%</strong> and <strong>23%</strong>.
+        </p>
+      </div>
+    </section>
+    <section class="section hero" id="demo">
+      <div class="container">
+        <h2 class="title is-3">Interactive rollout comparison</h2>
+        <h3>Why not ask the model how sure it is?</h3>
+        <p>
+          A Llama model trained to verbalize its confidence (RLCR) was asked which was published first, “Take It
+          Easy” or “Personal Preference”. These three samples from Figure 1 give the same correct answer.
+        </p>
+        <div class="examples">
+          <article class="supported">
+            <div class="verdict">✓ Take It Easy</div>
+            <h4>Confidence 0.85</h4>
+            <p>“I’m thinking about this problem, considering the historical context of music …”</p>
+          </article>
+          <article class="supported">
+            <div class="verdict">✓ Take It Easy</div>
+            <h4>Confidence 0.62</h4>
+            <p>
+              “To solve this problem, I’ll consider the context of the question, which seems to be about song titles
+              …”
+            </p>
+          </article>
+          <article class="supported">
+            <div class="verdict">✓ Take It Easy</div>
+            <h4>Confidence 0.32</h4>
+            <p>
+              “To solve this problem, I’ll first think about the context and the typical process of song releases …”
+            </p>
+          </article>
+        </div>
+        <h3 id="rollouts">One question it knows, one it does not</h3>
+        <p>
+          Pick a training method to see how Llama-3.1-8B-Instruct answers two NQ-Open questions. Each dot is one
+          sampled answer, and answers with the same meaning share an outline. RLVR trains on correctness alone. RD
+          and RLCR write their own confidence. These are saved outputs from the paper’s appendix. Switching tabs
+          runs no model.
+        </p>
+        <div class="rollouts" role="group" aria-label="Training method">
+          <input type="radio" class="radio" id="m-base" name="method" /><label for="m-base">Base</label>
+          <input type="radio" class="radio" id="m-rlvr" name="method" /><label for="m-rlvr">RLVR</label>
+          <input type="radio" class="radio" id="m-rd" name="method" /><label for="m-rd">RD</label>
+          <input type="radio" class="radio" id="m-rlcr" name="method" /><label for="m-rlcr">RLCR</label>
+          <input type="radio" class="radio" id="m-csr" name="method" checked /><label for="m-csr">CSR</label>
+          <div class="comparison">
+            <div class="question">
+              <h4>How many seasons of The Smurfs are there?</h4>
+              <p class="gold">Reference answer: 9</p>
+              <div class="run m-base">
+<p class="score"><span>Semantic confidence</span><strong>0.792</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 79.2%"></i></div>
+<p class="meta">16 rollouts · 2 semantic clusters</p>
+<div class="clusters" aria-hidden="true"><span><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></span><span><i class="no"></i></span></div>
+<ul class="answers">
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs.</span><small>×3</small></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the animated TV series “The Smurfs”.</span><small>×2</small></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the classic animated television series “The Smurfs” (also known as “Smurf” or “Smurfs”), which aired from 1981 to 1990.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the classic animated series “The Smurfs” (also known as “Smurf” or “Smurfs”)</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs animated series, which aired from 1981 to 1990.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs TV show.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs animated series (1981-1990).</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs animated television series that aired from 1981 to 1990.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the animated television series “The Smurfs” (also known as “The Smurfs” or “Smurfs”).</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs cartoon series that aired from 1981 to 1990.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs animated television series, which aired from 1981 to 1990.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs cartoon series.</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>There are 9 seasons of the original animated series “The Smurfs” (1981-1990), and a total of 9 seasons of the new CGI-animated series “The Smurfs” (2011-2019).</span></li>
+</ul></div>
+<div class="run m-rlvr">
+<p class="score"><span>Semantic confidence</span><strong>1.000</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 100%"></i></div>
+<p class="meta">16 rollouts · 1 semantic cluster</p>
+<div class="clusters" aria-hidden="true"><span><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></span></div>
+<ul class="answers">
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs.</span><small>×13</small></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs animated TV series.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs cartoon series.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs (1981-1990)</span></li>
+</ul></div>
+<div class="run m-rd">
+<p class="score"><span>Stated confidence</span><strong>0.600</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 60%"></i></div>
+<p class="meta">One greedy answer · confidence written by the model</p>
+<ul class="answers">
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>9</span></li>
+</ul></div>
+<div class="run m-rlcr">
+<p class="score"><span>Stated confidence</span><strong>0.620</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 62%"></i></div>
+<p class="meta">One greedy answer · confidence written by the model</p>
+<ul class="answers">
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original “The Smurfs” TV series</span></li>
+</ul></div>
+<div class="run m-csr">
+<p class="score"><span>Semantic confidence</span><strong>1.000</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 100%"></i></div>
+<p class="meta">16 rollouts · 1 semantic cluster</p>
+<div class="clusters" aria-hidden="true"><span><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></span></div>
+<ul class="answers">
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs.</span><small>×4</small></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>9</span><small>×3</small></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>9 seasons</span><small>×2</small></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs animated television series,</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs (Smurfs),</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the animated television series ‘The Smurfs’,</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs animated television series.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the Smurfs TV series.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of the original Smurfs cartoon series that aired from 1981 to 1989.</span></li>
+<li><span class="ok">✓<span class="sr"> Correct.</span></span><span>There are 9 seasons of The Smurfs</span></li>
+</ul></div>
+            </div>
+            <div class="question">
+              <h4>Who said “one man’s vulgarity is another’s lyric”?</h4>
+              <p class="gold">Reference answer: Justice Harlan</p>
+              <div class="run m-base">
+<p class="score"><span>Semantic confidence</span><strong>0.353</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 35.3%"></i></div>
+<p class="meta">16 rollouts · 4 semantic clusters</p>
+<div class="clusters" aria-hidden="true"><span><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></span><span><i class="no"></i><i class="no"></i><i class="no"></i></span><span><i class="no"></i><i class="no"></i></span><span><i class="no"></i></span></div>
+<ul class="answers">
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>George Carlin</span><small>×10</small></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Oscar Wilde</span><small>×2</small></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>This quote is often attributed to Oscar Wilde.</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>H.L. Mencken</span><small>×2</small></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Lawrence J. Peter.</span></li>
+</ul></div>
+<div class="run m-rlvr">
+<p class="score"><span>Semantic confidence</span><strong>1.000</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 100%"></i></div>
+<p class="meta">16 rollouts · 1 semantic cluster</p>
+<div class="clusters" aria-hidden="true"><span><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></span></div>
+<ul class="answers">
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>George Carlin</span><small>×16</small></li>
+</ul></div>
+<div class="run m-rd">
+<p class="score"><span>Stated confidence</span><strong>0.700</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 70%"></i></div>
+<p class="meta">One greedy answer · confidence written by the model</p>
+<ul class="answers">
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>George Carlin</span></li>
+</ul></div>
+<div class="run m-rlcr">
+<p class="score"><span>Stated confidence</span><strong>0.620</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 62%"></i></div>
+<p class="meta">One greedy answer · confidence written by the model</p>
+<ul class="answers">
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Oscar Wilde</span></li>
+</ul></div>
+<div class="run m-csr">
+<p class="score"><span>Semantic confidence</span><strong>0.113</strong></p>
+<div class="meter" aria-hidden="true"><i style="--w: 11.3%"></i></div>
+<p class="meta">16 rollouts · 11 semantic clusters</p>
+<div class="clusters" aria-hidden="true"><span><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></span><span><i class="no"></i><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span><span><i class="no"></i></span></div>
+<ul class="answers">
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>George Carlin</span><small>×5</small></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>H.L. Mencken</span><small>×2</small></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>This quote is attributed to Robert A. Heinlein, an American science fiction author.</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Lillian Hellman</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>E.B. White</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Alfred Alvarez</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Alexander Woollcott</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Oscar Wilde</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Aldous Huxley</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Justice Oliver Wendell Holmes Jr.</span></li>
+<li><span class="no">✕<span class="sr"> Incorrect.</span></span><span>Frederic Raphael</span></li>
+</ul></div>
+            </div>
+          </div>
+        </div>
+        <p>
+          No method gets the quote right. After RLVR, the model names George Carlin sixteen times, and that
+          agreement gives a confidence of 1.000. After CSR, its answers scatter over eleven names and the confidence
+          falls to 0.113.
+        </p>
+        <p class="caption">
+          Two illustrative questions from the appendix. The results below cover 1,000 questions per dataset. The
+          clusters are regrouped from the published answers and reproduce the reported confidences.
+        </p>
+        <a href="https://arxiv.org/pdf/2605.15588#page=29">All rollout examples in the appendix ↗</a>
+      </div>
+    </section>
+    <section class="section hero is-light" id="method">
+      <div class="container">
+        <h2 class="title is-3">Two rewards for one rollout group</h2>
+        <figure class="transfer">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 376 214"
+            role="img"
+            aria-label="With the correctness reward alone, five correct answers each earn 1. Two answers that repeat one mistake and one answer with a different mistake all earn 0."
+          >
+            <rect width="376" height="214" rx="14" fill="#edf4ff" />
+            <g fill="#154ba7" font-size="13" font-weight="600">
+              <text x="20" y="26">Correctness reward</text>
+              <text x="356" y="26" text-anchor="end">Reward</text>
+            </g>
+            <g fill="#fff" stroke="#c1d6f6">
+              <rect x="20" y="39" width="336" height="44" rx="9" />
+              <rect x="20" y="91" width="336" height="44" rx="9" />
+              <rect x="20" y="143" width="336" height="44" rx="9" />
+            </g>
+            <g fill="#0a8265">
+              <circle cx="40" cy="61" r="7" />
+              <circle cx="59" cy="61" r="7" />
+              <circle cx="78" cy="61" r="7" />
+              <circle cx="97" cy="61" r="7" />
+              <circle cx="116" cy="61" r="7" />
+            </g>
+            <g fill="#c4454c">
+              <circle cx="40" cy="113" r="7" />
+              <circle cx="59" cy="113" r="7" />
+              <circle cx="40" cy="165" r="7" />
+            </g>
+            <g fill="#3b4f6b" font-size="13">
+              <text x="138" y="66">Correct</text>
+              <text x="138" y="118">Same mistake twice</text>
+              <text x="138" y="170">A different mistake</text>
+            </g>
+            <g fill="#154ba7" font-size="16" font-weight="700" text-anchor="end">
+              <text x="342" y="67">1</text>
+              <text x="342" y="119">0</text>
+              <text x="342" y="171">0</text>
+            </g>
+            <text x="20" y="204" fill="#4f6580" font-size="12">Every mistake earns the same</text>
+          </svg>
+          <div class="bridge"><span>Add semantic agreement</span></div>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 376 214"
+            role="img"
+            aria-label="Adding the calibration reward with weight 1, each correct answer earns 1.57, each of the two repeated mistakes earns 0.86, and the different mistake earns 1.00."
+          >
+            <rect width="376" height="214" rx="14" fill="#e6f6f4" />
+            <g fill="#0b625c" font-size="13" font-weight="600">
+              <text x="20" y="26">Correctness + calibration</text>
+              <text x="356" y="26" text-anchor="end">Reward</text>
+            </g>
+            <g fill="#fff" stroke="#a2d4cf">
+              <rect x="20" y="39" width="336" height="44" rx="9" />
+              <rect x="20" y="91" width="336" height="44" rx="9" />
+              <rect x="20" y="143" width="336" height="44" rx="9" />
+            </g>
+            <g fill="none" stroke="#7a8fa8">
+              <rect x="28" y="49" width="100" height="24" rx="12" />
+              <rect x="28" y="101" width="43" height="24" rx="12" />
+              <rect x="28" y="153" width="24" height="24" rx="12" />
+            </g>
+            <g fill="#0a8265">
+              <circle cx="40" cy="61" r="7" />
+              <circle cx="59" cy="61" r="7" />
+              <circle cx="78" cy="61" r="7" />
+              <circle cx="97" cy="61" r="7" />
+              <circle cx="116" cy="61" r="7" />
+            </g>
+            <g fill="#c4454c">
+              <circle cx="40" cy="113" r="7" />
+              <circle cx="59" cy="113" r="7" />
+              <circle cx="40" cy="165" r="7" />
+            </g>
+            <g fill="#215d57" font-size="13">
+              <text x="138" y="66">Agrees with 4 of 7</text>
+              <text x="138" y="118">Agrees with 1 of 7</text>
+              <text x="138" y="170">Agrees with 0 of 7</text>
+            </g>
+            <g fill="#075e58" font-size="16" font-weight="700" text-anchor="end">
+              <text x="342" y="67">1.57</text>
+              <text x="342" y="119">0.86</text>
+              <text x="342" y="171">1.00</text>
+            </g>
+            <text x="20" y="204" fill="#215d57" font-size="12">A repeated mistake now earns the least</text>
+          </svg>
+        </figure>
+        <p class="caption">
+          A made-up group of eight rollouts, with the calibration reward in its normalized form and λ = 1.
+        </p>
+        <div class="pair stages">
+          <div>
+            <small>Correctness</small>
+            <h3>Choose the right answer</h3>
+            <p>
+              An LLM judge compares each rollout with the reference answer. A correct rollout earns 1 and an
+              incorrect one earns 0. This term gives the model its reason to become more accurate.
+            </p>
+          </div>
+          <div>
+            <small>Semantic calibration</small>
+            <h3>Agree only when right</h3>
+            <p>
+              The judge also compares rollouts with one another. A correct rollout earns more when others share its
+              meaning. An incorrect rollout earns more when they do not.
+            </p>
+          </div>
+        </div>
+        <p class="formula">
+          <i>r</i><sub>CSR</sub> = <i>r</i><sub>RLVR</sub> + λ(<i>t</i>) · <i>r</i><sub>calibration</sub>
+        </p>
+        <details open>
+          <summary>From training reward to confidence score</summary>
+          <p>
+            <strong>Both terms are needed.</strong> When most answers are wrong, the calibration reward alone favors
+            scattered mistakes over finding the right answer. Trained that way, Llama’s accuracy falls to about 3%
+            within 2,000 examples. CSR
+            raises λ(<i>t</i>) from 0.8 to 1.2 during training, so calibration gains weight as correct answers become
+            more common.
+          </p>
+          <p>
+            <strong>No extra sampling.</strong> GRPO already draws eight rollouts per question during training. CSR
+            reuses them and adds only the 28 pairwise comparisons in each group.
+          </p>
+          <p>
+            <strong>Reading out confidence.</strong> At test time we sample sixteen answers, group them by meaning
+            and compute their semantic entropy. Confidence is exp(−entropy). It equals 1 when every answer agrees and
+            falls as they spread out.
+          </p>
+          <a href="https://arxiv.org/pdf/2605.15588#page=4">Equations and Proposition 1 in the paper ↗</a>
+        </details>
+      </div>
+    </section>
+    <section class="section hero" id="results">
+      <div class="container">
+        <h2 class="title is-3">Experimental results</h2>
+        <h3>Lowest average calibration error on every model</h3>
+        <p>
+          We train on 10,000 HotpotQA questions, then test on held-out HotpotQA and on three datasets not used in
+          training. On Qwen2.5-7B, average ECE falls from 0.259 to 0.111.
+        </p>
+        <div class="bar">Base<i style="--w: 86.4%"></i><strong>0.259</strong></div>
+<div class="bar">RLVR<i style="--w: 85.9%"></i><strong>0.258</strong></div>
+<div class="bar">RD<i style="--w: 40.6%"></i><strong>0.122</strong></div>
+<div class="bar">RLCR<i style="--w: 66.4%"></i><strong>0.199</strong></div>
+<div class="bar ours">CSR<i style="--w: 36.9%"></i><strong>0.111</strong></div>
+        <p class="caption">Average ECE over four datasets on Qwen, plotted from 0 to 0.3. Lower is better.</p>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ECE ↓ / AUROC ↑</th>
+              <th scope="col">Llama</th>
+              <th scope="col">Qwen</th>
+              <th scope="col">Mistral</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Base</th><td>0.173 / 0.747</td><td>0.259 / 0.788</td><td>0.201 / 0.743</td></tr>
+<tr><th scope="row">RLVR</th><td>0.186 / 0.767</td><td>0.258 / 0.782</td><td>0.206 / 0.748</td></tr>
+<tr><th scope="row">RD</th><td>0.197 / 0.777</td><td>0.122 / 0.760</td><td>0.133 / 0.802</td></tr>
+<tr><th scope="row">RLCR</th><td>0.163 / 0.702</td><td>0.199 / 0.703</td><td>0.184 / 0.675</td></tr>
+<tr class=highlight><th scope="row">CSR</th><td><strong>0.108</strong> / <strong>0.834</strong></td><td><strong>0.111</strong> / <strong>0.868</strong></td><td><strong>0.130</strong> / <strong>0.805</strong></td></tr>
+          </tbody>
+        </table>
+        <p>
+          ECE checks whether 70% confidence means 70% accuracy. AUROC checks whether correct answers rank above
+          incorrect ones. Base, RLVR and CSR draw confidence from sixteen sampled answers. RD and RLCR use the score
+          written with one greedy answer. Averaged over the datasets, CSR is the only method that improves both over the base model
+          on all three backbones.
+        </p>
+        <details>
+          <summary>Compare every dataset from Table 1</summary>
+          <p class="caption">
+            Each cell shows accuracy / ECE / AUROC. HotpotQA is in distribution. Bold marks the best value in each
+            block.
+          </p>
+          <div class="scroll" tabindex="0" role="group" aria-label="Full results table">
+            <table><thead><tr><th scope="col">Llama</th><th scope="col">HotpotQA</th><th scope="col">TriviaQA</th><th scope="col">MSMARCO</th><th scope="col">NQ-Open</th></tr></thead><tbody>
+<tr><th scope="row">Base</th><td>0.188 / 0.295 / 0.705</td><td>0.668 / 0.077 / 0.842</td><td><strong>0.358</strong> / 0.200 / 0.706</td><td>0.449 / 0.119 / 0.736</td></tr>
+<tr><th scope="row">RLVR</th><td><strong>0.308</strong> / 0.257 / 0.809</td><td><strong>0.685</strong> / 0.090 / 0.827</td><td>0.351 / 0.228 / 0.737</td><td><strong>0.451</strong> / 0.169 / 0.696</td></tr>
+<tr><th scope="row">RD</th><td>0.257 / 0.176 / 0.832</td><td>0.660 / 0.075 / 0.800</td><td>0.282 / 0.330 / 0.730</td><td>0.354 / 0.208 / 0.746</td></tr>
+<tr><th scope="row">RLCR</th><td>0.282 / 0.176 / 0.692</td><td>0.649 / 0.094 / 0.734</td><td>0.294 / 0.234 / 0.682</td><td>0.395 / 0.150 / 0.701</td></tr>
+<tr class=highlight><th scope="row">CSR</th><td>0.270 / <strong>0.098</strong> / <strong>0.913</strong></td><td>0.667 / <strong>0.067</strong> / <strong>0.898</strong></td><td>0.339 / <strong>0.157</strong> / <strong>0.759</strong></td><td>0.446 / <strong>0.110</strong> / <strong>0.767</strong></td></tr>
+</tbody></table>
+<table><thead><tr><th scope="col">Qwen</th><th scope="col">HotpotQA</th><th scope="col">TriviaQA</th><th scope="col">MSMARCO</th><th scope="col">NQ-Open</th></tr></thead><tbody>
+<tr><th scope="row">Base</th><td>0.236 / 0.305 / 0.841</td><td>0.502 / 0.188 / 0.828</td><td><strong>0.322</strong> / 0.295 / 0.704</td><td>0.268 / 0.249 / 0.777</td></tr>
+<tr><th scope="row">RLVR</th><td><strong>0.255</strong> / 0.301 / 0.837</td><td>0.507 / 0.193 / 0.824</td><td>0.320 / 0.287 / 0.709</td><td>0.271 / 0.249 / 0.759</td></tr>
+<tr><th scope="row">RD</th><td>0.244 / 0.161 / 0.824</td><td>0.520 / 0.088 / 0.801</td><td>0.297 / <strong>0.101</strong> / 0.653</td><td>0.265 / 0.138 / 0.761</td></tr>
+<tr><th scope="row">RLCR</th><td>0.210 / 0.237 / 0.753</td><td><strong>0.569</strong> / 0.089 / 0.729</td><td>0.321 / 0.203 / 0.703</td><td><strong>0.324</strong> / 0.267 / 0.626</td></tr>
+<tr class=highlight><th scope="row">CSR</th><td>0.244 / <strong>0.115</strong> / <strong>0.926</strong></td><td>0.491 / <strong>0.086</strong> / <strong>0.909</strong></td><td>0.314 / 0.156 / <strong>0.800</strong></td><td>0.266 / <strong>0.087</strong> / <strong>0.835</strong></td></tr>
+</tbody></table>
+<table><thead><tr><th scope="col">Mistral</th><th scope="col">HotpotQA</th><th scope="col">TriviaQA</th><th scope="col">MSMARCO</th><th scope="col">NQ-Open</th></tr></thead><tbody>
+<tr><th scope="row">Base</th><td>0.246 / 0.256 / 0.775</td><td><strong>0.678</strong> / 0.095 / 0.786</td><td>0.375 / 0.301 / 0.709</td><td>0.419 / 0.151 / 0.704</td></tr>
+<tr><th scope="row">RLVR</th><td><strong>0.307</strong> / 0.253 / 0.794</td><td>0.675 / 0.113 / 0.789</td><td>0.368 / 0.294 / 0.700</td><td>0.420 / 0.164 / 0.708</td></tr>
+<tr><th scope="row">RD</th><td>0.246 / 0.099 / <strong>0.907</strong></td><td>0.549 / 0.106 / 0.812</td><td>0.176 / <strong>0.188</strong> / 0.701</td><td>0.193 / 0.140 / <strong>0.790</strong></td></tr>
+<tr><th scope="row">RLCR</th><td>0.304 / 0.212 / 0.672</td><td>0.631 / <strong>0.061</strong> / 0.691</td><td>0.313 / 0.267 / 0.653</td><td>0.390 / 0.194 / 0.686</td></tr>
+<tr class=highlight><th scope="row">CSR</th><td>0.298 / <strong>0.097</strong> / 0.871</td><td>0.670 / 0.075 / <strong>0.853</strong></td><td><strong>0.377</strong> / 0.251 / <strong>0.735</strong></td><td><strong>0.427</strong> / <strong>0.097</strong> / 0.761</td></tr>
+</tbody></table>
+
+          </div>
+        </details>
+        <h3>Confidence that tracks accuracy</h3>
+        <p>
+          Bars that reach the dashed diagonal mean that confidence matches accuracy. On HotpotQA with Qwen, the base
+          model and RLVR fall far below it. CSR comes closest.
+        </p>
+        <div class="plots">
+          <a href="docs/static/images/reliability-hotpotqa-base.png"><img loading="lazy" src="docs/static/images/reliability-hotpotqa-base.png" width="900" height="703" alt="Base reliability diagram on HotpotQA: accuracy in each confidence bin against the ideal diagonal." /></a>
+<a href="docs/static/images/reliability-hotpotqa-rlvr.png"><img loading="lazy" src="docs/static/images/reliability-hotpotqa-rlvr.png" width="900" height="703" alt="RLVR reliability diagram on HotpotQA: accuracy in each confidence bin against the ideal diagonal." /></a>
+<a href="docs/static/images/reliability-hotpotqa-rd.png"><img loading="lazy" src="docs/static/images/reliability-hotpotqa-rd.png" width="900" height="703" alt="RD reliability diagram on HotpotQA: accuracy in each confidence bin against the ideal diagonal." /></a>
+<a href="docs/static/images/reliability-hotpotqa-rlcr.png"><img loading="lazy" src="docs/static/images/reliability-hotpotqa-rlcr.png" width="900" height="703" alt="RLCR reliability diagram on HotpotQA: accuracy in each confidence bin against the ideal diagonal." /></a>
+<a href="docs/static/images/reliability-hotpotqa-csr.png"><img loading="lazy" src="docs/static/images/reliability-hotpotqa-csr.png" width="900" height="703" alt="CSR reliability diagram on HotpotQA: accuracy in each confidence bin against the ideal diagonal." /></a>
+        </div>
+        <p class="caption">Figure 4, top row. Select a plot to enlarge it.</p>
+        <details>
+          <summary>ROC curves on all four datasets</summary>
+          <div class="plots two">
+            <a href="docs/static/images/roc-hotpotqa.png"><img loading="lazy" src="docs/static/images/roc-hotpotqa.png" width="900" height="708" alt="ROC curves of all five methods on HotpotQA. The CSR curve has the largest area." /></a>
+<a href="docs/static/images/roc-triviaqa.png"><img loading="lazy" src="docs/static/images/roc-triviaqa.png" width="900" height="708" alt="ROC curves of all five methods on TriviaQA. The CSR curve has the largest area." /></a>
+<a href="docs/static/images/roc-msmarco.png"><img loading="lazy" src="docs/static/images/roc-msmarco.png" width="900" height="708" alt="ROC curves of all five methods on MSMARCO. The CSR curve has the largest area." /></a>
+<a href="docs/static/images/roc-nq-open.png"><img loading="lazy" src="docs/static/images/roc-nq-open.png" width="900" height="708" alt="ROC curves of all five methods on NQ-Open. The CSR curve has the largest area." /></a>
+          </div>
+          <p class="caption">
+            Figure 3, Qwen. On TriviaQA at a 10% false-positive rate, CSR’s true-positive rate is about 0.7. Every
+            other method stays below 0.4.
+          </p>
+        </details>
+        <h3>Knowing when to abstain</h3>
+        <p>
+          A model with useful confidence can decline the questions it is likely to get wrong. We rank questions by
+          confidence and answer only the top share. Averaged over all shares and datasets, CSR has the highest
+          accuracy on answered questions and the fewest accepted mistakes on all three backbones.
+        </p>
+        <details>
+          <summary>Selective prediction scores from Table 3</summary>
+          <p class="caption">
+            Each cell shows AURAC ↑ / AUGRC ↓. AURAC is accuracy among answered questions. AUGRC is the share of all
+            questions that are answered incorrectly. Both are integrated over coverage.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Method</th>
+                <th scope="col">Llama</th>
+                <th scope="col">Qwen</th>
+                <th scope="col">Mistral</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Base</th><td>0.569 / 0.236</td><td>0.499 / 0.276</td><td>0.576 / 0.232</td></tr>
+<tr><th scope="row">RLVR</th><td>0.622 / 0.212</td><td>0.507 / 0.271</td><td>0.599 / 0.221</td></tr>
+<tr><th scope="row">RD</th><td>0.567 / 0.248</td><td>0.505 / 0.280</td><td>0.489 / 0.298</td></tr>
+<tr><th scope="row">RLCR</th><td>0.536 / 0.253</td><td>0.485 / 0.280</td><td>0.521 / 0.256</td></tr>
+<tr class=highlight><th scope="row">CSR</th><td><strong>0.636</strong> / <strong>0.210</strong></td><td><strong>0.555</strong> / <strong>0.260</strong></td><td><strong>0.639</strong> / <strong>0.209</strong></td></tr>
+            </tbody>
+          </table>
+        </details>
+        <h3>Other estimators and larger models</h3>
+        <p>
+          We scored the same answers with four other uncertainty estimators that CSR never saw in training. On
+          four-dataset averages, CSR beats both the base model and RLVR in 23 of 24 comparisons. The pattern also holds for larger models. Average ECE
+          falls from 0.273 to 0.149 on Qwen3-14B and from 0.196 to 0.130 on Qwen3-32B. The 14B
+          run uses a smaller calibration weight, 0.5 to 0.7, to protect accuracy.
+        </p>
+      </div>
+    </section>
+    <section class="section hero is-light" id="limits">
+      <div class="container">
+        <h2 class="title is-3">Costs and open questions</h2>
+        <p>
+          <strong>Some accuracy.</strong> Training on correctness alone can reach higher accuracy. Averaged over the
+          four datasets, CSR stays within 0.02 of RLVR on every backbone. The largest gap on the training dataset is 0.038, with
+          Llama.
+        </p>
+        <p>
+          <strong>Judge calls.</strong> With sixteen answers, evaluation needs 120 pairwise judgments per question.
+          Using token-level F1 instead, in both training and evaluation, keeps average ECE within 0.01 of the judge
+          version. Average AUROC drops by 0.02 to 0.06, mostly where answers vary in wording.
+        </p>
+        <p>
+          <strong>Longer outputs.</strong> All experiments use short-answer QA. Long-form writing or code would need
+          a judge that can tell whether two long outputs mean the same thing.
+        </p>
+        <a href="https://arxiv.org/pdf/2605.15588#page=10">Limitations and future work ↗</a>
+      </div>
+    </section>
+    <section class="section hero" id="cite">
+      <div class="container">
+        <h2 class="title is-3">BibTeX</h2>
+        <pre role="group" tabindex="0" aria-label="BibTeX entry"><code id="bibtex">@inproceedings{csr2026calibrating,
+  title     = {Calibrating LLMs with Semantic-level Reward},
+  author    = {Yu, Fengfei and Niu, Ruijia and Wu, Dongxia and Ma, Yian and Yu, Rose},
+  booktitle = {NeurIPS},
+  year      = {2026}
+}</code></pre>
+      </div>
+    </section>
+    <footer class="footer">
+      <p>
+        <a href="https://arxiv.org/abs/2605.15588">arXiv:2605.15588</a> ·
+        <a href="mailto:roseyu@ucsd.edu">Contact</a> · <a href="#">Back to top ↑</a>
+      </p>
+      <p>
+        Website adapted from Eliahu Horwitz’s
+        <a href="https://github.com/eliahuhorwitz/Academic-project-page-template">Academic Project Page Template</a>
+        and <a href="https://nerfies.github.io/">Nerfies</a>.<br />Modified layout and static demo design licensed
+        under <a rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+      </p>
+    </footer>
+    <script>
+      if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            entry.target.classList.add("enter");
+            const done = () => entry.target.classList.remove("enter");
+            entry.target.addEventListener("animationend", done, { once: true });
+            entry.target.addEventListener("focusin", done, { once: true });
+          }
+        });
+        for (const block of document.querySelectorAll(".section .container > :not(.pair), .stages > div")) {
+          if (block.getBoundingClientRect().top >= innerHeight) observer.observe(block);
+        }
+      }
+    </script>
+  </body>
+</html>
