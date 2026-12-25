@@ -1,23 +1,28 @@
 <h1 align="center">Calibrating LLMs with Semantic-level Reward</h1>
 <p align="center">
-    <a href="https://arxiv.org/abs/2605.15588"> <img src="https://img.shields.io/badge/arXiv-2605.15588-b31b1b" alt="arXiv"> </a>
-    <img src="https://img.shields.io/badge/NeurIPS'26-blue" alt="NeurIPS 2026">
+  Fengfei Yu<sup>1,*</sup> · Ruijia Niu<sup>1,2,*</sup> · Dongxia Wu<sup>3,‡</sup> · Yian Ma<sup>2,1</sup> · Rose Yu<sup>1,2,†</sup>
+</p>
+<p align="center">
+  <sup>1</sup> Department of Computer Science and Engineering, University of California San Diego<br>
+  <sup>2</sup> Halıcıoğlu Data Science Institute, University of California San Diego<br>
+  <sup>3</sup> Mohamed bin Zayed University of Artificial Intelligence<br>
+  <sub>* Equal contribution · † Corresponding author · ‡ Work done during a postdoc at Stanford</sub>
+</p>
+<p align="center">
+  <a href="https://arxiv.org/abs/2605.15588"><img src="https://img.shields.io/badge/arXiv-2605.15588-b31b1b" alt="arXiv 2605.15588"></a>
+  <img src="https://img.shields.io/badge/NeurIPS'26-blue" alt="NeurIPS 2026">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License"></a>
 </p>
 
-This repository contains the code for our NeurIPS 2026 paper
-*[Calibrating LLMs with Semantic-level Reward](https://arxiv.org/abs/2605.15588)*.
+**Calibration with Semantic Reward (CSR)** trains language models to agree in meaning
+when they answer correctly and to avoid repeating the same mistake when they are wrong.
 
 ![Overview of CSR](assets/CSR_overview.png)
 
-**Overview.** For each question $x$, CSR draws $K$ rollouts from the policy
-$\pi_\theta$ and scores each one with a verifiable correctness reward
-$r_{\mathrm{RLVR}}$ and a semantic calibration reward $r_{\mathrm{Calibration}}$. The
-policy is updated with group-relative advantages. Training pulls correct rollouts into a
-tight semantic cluster and leaves incorrect ones dispersed, so agreement among rollouts
-becomes a signal of correctness.
-
-The confidence is $c(x) = \exp(-\mathrm{SE}(x))$, where $\mathrm{SE}$ is the semantic
-entropy of the rollouts. The model never states a confidence itself.
+For each question, CSR samples $K$ answers and combines a correctness reward with a
+semantic calibration reward in GRPO. At evaluation time, we group answers by meaning
+and compute confidence as $c(x) = \exp(-\mathrm{SE}(x))$, where $\mathrm{SE}(x)$ is
+the entropy of the group frequencies. The model only generates answers.
 
 ## Repository layout
 
@@ -31,11 +36,32 @@ entropy of the rollouts. The model never states a confidence itself.
 | `scripts/` | `serve/serve_judge.sh` (local judge server) and `f1_judge_eval.py` (token-F1 re-clustering) |
 | `rd_util/` | Rewarding Doubt training utilities |
 
+## Quick Start
+
+To try CSR's confidence estimator without training a model, [install the dependencies](#1-installation)
+and [configure a judge](#2-judge). Then run this command on a GPU to sample four
+answers per question from Qwen2.5-7B-Instruct on five HotpotQA questions.
+
+```bash
+python evaluation/eval_semantic.py --method Base --model qwen --dataset hotpot $JUDGE \
+  --exp-name quickstart --set dataset.eval_size=5 --set method.eval.num_rollouts=4
+```
+
+Open `results/quickstart/results.json` for the metrics in `summary` and the individual
+answers in `records`. The same directory contains `config.yaml` and a flat
+`results.csv` with 20 answer rows.
+
 ## 1. Installation
 
-All experiments ran on NVIDIA A100 80GB GPUs, one GPU per training or evaluation run,
-with Python 3.11, PyTorch 2.9.0 and CUDA 12.8. Install `torch` first so that pip does not
-replace it with another build:
+Clone the repository and run the remaining commands in Bash from its root directory.
+
+```bash
+git clone https://github.com/Rose-STL-Lab/Semantic_Calibration.git
+cd Semantic_Calibration
+```
+
+We used one NVIDIA A100 80 GB per training or evaluation run with Python 3.11,
+PyTorch 2.9.0 and CUDA 12.8. Install the PyTorch build for your CUDA version first.
 
 ```bash
 conda create -n csr python=3.11 && conda activate csr
@@ -43,48 +69,64 @@ pip install torch==2.9.0            # choose the build for your CUDA
 pip install -r requirements.txt
 ```
 
-RD training needs an older stack (Python 3.10, PyTorch 2.5.1, CUDA 12.4) and runs in a
-separate environment. Everything else, including RD evaluation, runs in `csr`.
+<details>
+<summary>Optional environment for Rewarding Doubt (RD) training</summary>
+
+RD training uses Python 3.10, PyTorch 2.5.1 and CUDA 12.4. Switch back to `csr`
+for all evaluation commands, including RD.
 
 ```bash
 conda create -n csr-rd python=3.10 && conda activate csr-rd
 pip install torch==2.5.1
 pip install -r requirements-rd.txt
 pip install "transformers>=4.51.3" "unsloth>=2025.4.7"   # only for qwen14b and qwen32b
+conda activate csr
 ```
+
+</details>
 
 ## 2. Judge
 
-An LLM judge decides whether an answer matches the gold answer and whether two answers
-mean the same thing. It is called by CSR and RLVR training, by the periodic validation in
-RLCR training, and by every evaluation. RD training does not use it.
+Choose one judge to check answer correctness and semantic equivalence.
 
-**OpenAI API (default).** Use GPT-4.1-nano:
+**OpenAI API (default).** Set your API key to use GPT-4.1-nano and leave `JUDGE`
+unset. API calls incur charges.
 
 ```bash
+unset JUDGE
 export OPENAI_API_KEY=sk-...
 ```
 
-**Local server.** Any model that vLLM serves can act as the judge. Start it on its own
-GPU and run training and evaluation on another (e.g. `CUDA_VISIBLE_DEVICES=0`):
+**Local server.** In a separate terminal, activate `csr` in the repository root
+and start the judge on GPU 1. Leave the server running.
 
 ```bash
-# bash scripts/serve/serve_judge.sh <GPU> <PORT> <HuggingFace model>
+conda activate csr
 bash scripts/serve/serve_judge.sh 1 8310 openai/gpt-oss-20b
+```
+
+Once the server is ready, return to your original terminal and use GPU 0 for generation.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
 JUDGE="--set judge.base_url=http://127.0.0.1:8310/v1 --set judge.model_id=gpt-oss-20b \
        --set judge.reasoning_effort=low --set judge.max_tokens=1024"
 ```
 
-`judge.model_id` is the last part of the model name. `reasoning_effort` and the larger
-`max_tokens` are for reasoning models; other models need only `base_url` and
-`model_id`. The commands below include `$JUDGE`; with the OpenAI API, leave it unset.
+The [server script](scripts/serve/serve_judge.sh) uses the last part of the model name as
+`judge.model_id`. For non-reasoning models, set only `judge.base_url` and `judge.model_id`.
+
+You can now run the [Quick Start](#quick-start) in this terminal.
+
+## 3. Configuration
+
+CSR and RLVR training, periodic RLCR validation and all evaluations use the judge.
+RD training runs without it.
 
 **Token-F1 equivalence.** Adding `--set judge.equivalence=f1` to CSR training or
 `eval_semantic.py` compares rollouts by token F1 instead of the judge. Correctness is
 still judged by the LLM. The threshold defaults to 0.80 for `qwen` and
 0.50 for the other models.
-
-## 3. Configuration
 
 | Option | Values |
 | --- | --- |
@@ -143,9 +185,9 @@ Training defaults are in `configs/methods/`.
 
 Each evaluation writes `results/<exp-name>/{config.yaml,results.json,results.csv}`.
 Without `--exp-name`, the name is `<METHOD>_<model>_<dataset>_<checkpoint>`, e.g.
-`CSR_qwen_trivia_checkpoint-2500`. The commands below pass the names that the analysis
-scripts in Section 6 look for; any other name works too, as long as it differs from the
-training run's. An interrupted run resumes from its saved records; `--fresh` starts over.
+`CSR_qwen_trivia_checkpoint-2500`. The dataset loops below use the names expected by
+the [analysis scripts](#6-analysis). Give each evaluation a name distinct from the
+training run. An interrupted run resumes from its saved records. Use `--fresh` to start over.
 
 **Base, RLVR and CSR** sample $K = 16$ rollouts per question (training uses $K = 8$) and
 compute $c(x)$ from them. `Base` takes no `--ckpt`.
@@ -160,6 +202,22 @@ for ds in hotpot trivia msmarco nq_open; do
     --ckpt ckpt/RLVR/RLVR_qwen_hotpot/checkpoint-2500 --exp-name RLVR_qwen7b_${ds}_step2500_nano_k16
 done
 ```
+
+**Two-phase semantic evaluation.** To release the generation GPU before scoring,
+run `eval_semantic.py` with `--phase generate`, then repeat the same command with
+`--phase judge`. Keep the same `--exp-name` and settings so the second phase can
+read the saved answers. Omit `--fresh` when scoring.
+
+```bash
+python evaluation/eval_semantic.py --method Base --model qwen --dataset hotpot $JUDGE \
+  --exp-name hotpot_split --set dataset.eval_size=5 --set method.eval.num_rollouts=4 --phase generate
+python evaluation/eval_semantic.py --method Base --model qwen --dataset hotpot $JUDGE \
+  --exp-name hotpot_split --set dataset.eval_size=5 --set method.eval.num_rollouts=4 --phase judge
+```
+
+The first phase saves answers to `results/hotpot_split/results.json` without calling
+the judge. The second phase runs on CPU and sends requests to the configured judge.
+A self-hosted judge still uses its own GPU.
 
 **RLCR and RD** answer once with greedy decoding and state a confidence, which is parsed
 from the output.
