@@ -1,5 +1,4 @@
-# Workarounds for unsloth quirks.
-# Stdlib + numpy only: the RD baseline imports this from its own environment.
+# Shared-GPU compatibility for Unsloth.
 
 from __future__ import annotations
 
@@ -7,8 +6,7 @@ import sys
 
 
 def disable_shared_gpu_false_positive() -> None:
-    # unsloth's "multi GPU" guard diffs nvidia-smi memory, which ignores
-    # CUDA_VISIBLE_DEVICES; stub it out (detection only -- still pin the device).
+    # Disable GPU-memory-based device detection.
     import importlib
 
     import numpy as np

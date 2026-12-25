@@ -9,8 +9,7 @@ import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
 
-# load saved weights over get_peft_model's fresh adapter; PeftModel.from_pretrained
-# would skip unsloth's kernel patching
+# Restore saved weights into the Unsloth-initialized adapter.
 def _restore_adapter(peft_model, adapter_dir):
     from peft import set_peft_model_state_dict
     from safetensors.torch import load_file
@@ -40,7 +39,7 @@ def _restore_value_head(model, adapter_dir):
     print(f"[Resume] value head <- {path}", flush=True)
 
 def _disable_shared_gpu_false_positive():
-    """See csr.unsloth_compat -- the implementation is shared with the CSR path."""
+    """Configure shared-GPU detection through csr.unsloth_compat."""
     from csr.unsloth_compat import disable_shared_gpu_false_positive
     disable_shared_gpu_false_positive()
 
@@ -52,11 +51,7 @@ def get_device():
 
 def _fastlm_from_pretrained(model_name, max_seq_length, load_in_4bit, fix_tokenizer,
                             use_exact_model_name=True):
-    """Load a base model the way RD's PPO loop expects it.
-
-    Does not pass ``gpu_memory_utilization`` (vLLM-only): unsloth 2025.1.5 forwards
-    it to the model __init__ and fails with a misleading multi-GPU error.
-    """
+    """Load the RD backbone with Unsloth."""
     _disable_shared_gpu_false_positive()
     return FastLanguageModel.from_pretrained(
         model_name=model_name,
@@ -64,11 +59,11 @@ def _fastlm_from_pretrained(model_name, max_seq_length, load_in_4bit, fix_tokeni
         dtype=None,
         load_in_4bit=load_in_4bit,
         fix_tokenizer=fix_tokenizer,
-        # never let unsloth substitute its own pre-quantized build
+        # Use the configured HuggingFace model identifier.
         use_exact_model_name=use_exact_model_name,
     )
 
-# unsloth's own default set, used when a model yaml declares no target_modules
+# Default LoRA target modules.
 _DEFAULT_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj",
                            "gate_proj", "up_proj", "down_proj"]
 

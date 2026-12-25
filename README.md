@@ -29,7 +29,7 @@ entropy of the rollouts. The model never states a confidence itself.
 | `configs/` | YAML settings: `default.yaml`, `judge.yaml`, `models/`, `methods/`, `datasets/` |
 | `analysis/` | Appendix analyses: alternative estimators, aggregation rules, selective prediction |
 | `scripts/` | `serve/serve_judge.sh` (local judge server) and `f1_judge_eval.py` (token-F1 re-clustering) |
-| `rd_util/` | Rewarding Doubt baseline utilities, kept close to upstream |
+| `rd_util/` | Rewarding Doubt training utilities |
 
 ## 1. Installation
 
@@ -59,7 +59,7 @@ An LLM judge decides whether an answer matches the gold answer and whether two a
 mean the same thing. It is called by CSR and RLVR training, by the periodic validation in
 RLCR training, and by every evaluation. RD training does not use it.
 
-**OpenAI API (default).** The paper uses GPT-4.1-nano:
+**OpenAI API (default).** Use GPT-4.1-nano:
 
 ```bash
 export OPENAI_API_KEY=sk-...
@@ -81,7 +81,7 @@ JUDGE="--set judge.base_url=http://127.0.0.1:8310/v1 --set judge.model_id=gpt-os
 
 **Token-F1 equivalence.** Adding `--set judge.equivalence=f1` to CSR training or
 `eval_semantic.py` compares rollouts by token F1 instead of the judge. Correctness is
-still judged by the LLM. The threshold defaults to the paper's value: 0.80 for `qwen` and
+still judged by the LLM. The threshold defaults to 0.80 for `qwen` and
 0.50 for the other models.
 
 ## 3. Configuration
@@ -116,10 +116,10 @@ directory.
 # CSR: correctness + semantic calibration reward (weight ramped 0.8 -> 1.2 on a sigmoid)
 python train/train_CSR.py  --model qwen --dataset hotpot --exp-name CSR_qwen_hotpot  $JUDGE
 
-# RLVR: correctness reward only, otherwise identical to CSR
+# RLVR: correctness reward
 python train/train_RLVR.py --model qwen --dataset hotpot --exp-name RLVR_qwen_hotpot $JUDGE
 
-# RLCR: the published recipe, ported to Unsloth
+# RLCR: format, exact-match and Brier rewards
 python train/train_RLCR.py --model qwen --dataset hotpot --exp-name RLCR_qwen_hotpot $JUDGE
 
 # RD: the Rewarding Doubt baseline, in the csr-rd environment
@@ -128,11 +128,11 @@ python train/train_RD.py   --model qwen --dataset hotpot --exp-name RD_qwen_hotp
 conda activate csr
 ```
 
-The defaults in `configs/methods/` reproduce the paper. A few notes:
+Training defaults are in `configs/methods/`.
 
-- RLCR always trains on HotpotQA prompts with supporting paragraphs, as in its original
-  recipe, whether `--dataset` is `hotpot` or `hotpot_context`.
-- For `qwen14b`, the paper ramps the CSR weight from 0.5 to 0.7:
+- RLCR trains on HotpotQA prompts with supporting paragraphs for both `hotpot` and
+  `hotpot_context`.
+- For `qwen14b`, set the CSR weight range to 0.5 to 0.7:
   `--set method.train.cali_w_start=0.5 --set method.train.cali_w_end=0.7`.
 - For RD on `qwen32b`, add `--set method.train.ppo_mini_batch_size=2
   --set method.train.ppo_gradient_accumulation_steps=2` to fit in memory.

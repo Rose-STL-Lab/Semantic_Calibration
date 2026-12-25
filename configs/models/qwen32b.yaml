@@ -4,8 +4,7 @@ model:
   # backbone tag in run names (and ckpt/<METHOD>/<ckpt_name>/ without --exp-name)
   ckpt_name: qwen32b
 
-  # Same recipe as qwen14b.yaml. The plain bnb-4bit build, since unsloth's vLLM path
-  # does not support the dynamic-quant 32B; use the same build for training and eval.
+  # Quantized backbone for vLLM.
   hf_id: unsloth/Qwen3-32B-bnb-4bit
   use_exact_model_name: false
 
@@ -15,12 +14,12 @@ model:
 
   verbalized_separators: [",", ";", ":", ".", "\n"]
 
-  # thinking off, as in qwen14b.yaml
+  # Direct-answer generation.
   chat_template_kwargs:
     enable_thinking: false
 
   load_in_4bit: true
-  # vLLM's share of the card; ~19 GB of 4-bit weights
+  # vLLM GPU memory fraction.
   gpu_memory_utilization: 0.4
 
   lora:

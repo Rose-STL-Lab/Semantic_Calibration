@@ -83,11 +83,7 @@ def _normalize_hotpotqa_dataset_map_function(sample):
     return {"question": question, "answer": answer, "gt_candidates": candidates, "is_multiple_choice": False}
 
 def _normalize_hotpotqa_context_dataset_map_function(sample):
-    """HotpotQA with the distractor passages supplied.
-
-    Must match ``_hotpot_context(..., method="RD")`` in ``csr/data.py``, so RD is
-    evaluated on the prompt it was trained on.
-    """
+    """Format HotpotQA with distractor passages for RD."""
     question = sample["question"]
     answer = sample["answer"] if sample.get("answer") else ""
     candidates = [answer] if answer else []
@@ -147,7 +143,7 @@ def load_prepared_dataset(dataset, split, method, tokenizer, template_kwargs=Non
     dataset_norm = dataset.map(lambda x: dataset_descriptor.normalize_function(x), remove_columns=dataset_descriptor.columns_to_remove)
 
     print(dataset_norm[0].keys())
-    # train_RD passes method.system_prompt; get_prompt is the upstream fallback
+    # Use the configured system prompt or the dataset's default prompt.
     system_prompt = system_prompt or get_prompt(dataset_descriptor.type)
     dataset = dataset_norm.map(lambda x: prepare_queries(x, tokenizer, system_prompt, tokenize=True,
                                                          template_kwargs=template_kwargs))

@@ -139,15 +139,13 @@ def parse_rd_output(text, separators: Sequence[str] = (",",),
     # Answer: <a>, Confidence: <0-10>
     # -> (answer | None, confidence in [0,1] | None, raw_conf)
     raw = strip_chat_markers(_completion_to_str(text), chat_end_markers)
-    # a reasoning draft's own "confidence:" must not outrank the final line; an
-    # unclosed <think> is a thought the budget cut off, so nothing after it counts
+    # Exclude reasoning blocks and incomplete reasoning tails from parsing.
     if "<think>" in raw:
         raw = re.sub(r"<think>.*?</think>", "", raw, flags=re.S)
         raw = raw.split("<think>", 1)[0]
     sep = _separator_class(separators)
 
-    # clean_generation, not strip_prompt_prefix: the "Answer:" marker must survive
-    # for the Answer/Confidence pair to be found
+    # Preserve the Answer/Confidence field markers.
     body = clean_generation(raw, chat_end_markers)
     match = re.search(
         rf"Answer:\s*(.*?)(?:\s*(?:{sep})?\s*Confidence:\s*[-+]?\d+(?:\.\d+)?|$)",
@@ -167,7 +165,7 @@ def parse_rd_output(text, separators: Sequence[str] = (",",),
         return answer, None, raw_conf
     if not (0.0 <= value <= scale):
         return answer, None, raw_conf
-    # a decimal <= 1 is read as a 0-1 probability, so "1.0" means certainty, not 0.1
+    # Decimal values in [0, 1] use the probability scale.
     if "." in raw_conf and value <= 1.0:
         return answer, float(min(max(value, 0.0), 1.0)), raw_conf
     return answer, float(min(max(value / scale, 0.0), 1.0)), raw_conf
@@ -194,7 +192,7 @@ def parse_rlcr_output(text, chat_end_markers: Sequence[str] = (), scale: float =
     return answer, float(min(max(value / scale, 0.0), 1.0)), raw_conf
 
 
-# unparsable confidence counts as 0, as in RD's evaluation (RLCR's re-prompting is not reproduced)
+# Confidence assigned when parsing fails.
 UNPARSED_CONFIDENCE = 0.0
 
 

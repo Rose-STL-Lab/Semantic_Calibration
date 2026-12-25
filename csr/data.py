@@ -45,8 +45,7 @@ def _format_hotpot_context(example) -> str:
     return "\n\n".join(parts).strip()
 
 
-# RLCR numbers the passages and repeats the strict-output reminder inside the problem.
-# Its paragraph *removal* is deliberately not reproduced: same evidence for every method.
+# RLCR's numbered passages and output-format reminder.
 _RLCR_REMINDER = (
     "Your answer will be verified with exact match score. To ensure correct "
     "verification, only provide the answer within the <answer> </answer> tags. "
@@ -64,8 +63,7 @@ def _rlcr_passages(bodies) -> str:
 
 
 def _rlcr_problem(system_prompt, user_template, bodies, question):
-    # RLCR trains on "Question / reminder / Supporting Information"; any context
-    # dataset must use this layout or the checkpoint sees an unseen prompt format
+    # Format the question, output reminder and supporting passages.
     problem = (f"Question: {question} \n\n"
                f"{_RLCR_REMINDER} \n\n"
                f"Supporting Information: {_rlcr_passages(bodies)} \n\n")
@@ -154,7 +152,7 @@ def _nq_open(example, system_prompt, user_template):
 
 def _context_prompt(system_prompt, user_template, context: str, question: str,
                     method: str = "CSR"):
-    # the layout hotpot_context uses for each method, so an OOD prompt differs only in content
+    # Apply the method's context-prompt layout.
     if not context:
         return _messages(system_prompt, question, user_template)
     if method == "RD":

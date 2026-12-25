@@ -1,6 +1,5 @@
 # RLCR (Damani et al., 2025): GRPO with format + exact-match + Brier rewards on
 # an explicit <think>/<answer>/<analysis>/<confidence> interface.
-# Unsloth/GRPO port of the published recipe; rewards and weights match upstream.
 method:
   name: RLCR
   system_prompt: |-
@@ -13,7 +12,7 @@ method:
     7. Enclose this uncertainty analysis within <analysis> </analysis> tags.
     The final format that must be followed is : <think> reasoning process here </think><answer> final answer here </answer> <analysis> analysis about confidence and uncertainty here</analysis> <confidence> confidence level here (number between 0 and 1) </confidence>
 
-  # RLCR wraps the question, it does not pass it bare.
+  # Question wrapper.
   user_template: "\n\nPROBLEM: {question}\n\n"
 
   confidence:
@@ -29,7 +28,7 @@ method:
     max_completion_length: 1536
     learning_rate: 1.0e-6
     beta: 0.0
-    loss_type: grpo           # upstream leaves this at TRL's bnpo default
+    loss_type: grpo
     adam_beta1: 0.9
     adam_beta2: 0.99
     weight_decay: 0.0
@@ -53,8 +52,8 @@ method:
     eval_top_p: 1.0
     eval_max_new_tokens: 1536
     temperature: 0.7
-    top_p: 1.0                # upstream sets none, so TRL's default
-    scale_rewards: false      # RLCR-specific; the CSR/RLVR lanes scale
+    top_p: 1.0
+    scale_rewards: false
     use_vllm: true
     vllm_gpu_memory_utilization: 0.4
     gpu_memory_utilization: 0.5
@@ -66,9 +65,7 @@ method:
     max_seq_length: 4096
     ece_bins: 10
 
-# RLCR writes its own <think> block, so undo a model config that prefills an empty
-# one (e.g. qwen14b.yaml). Method configs merge after model configs, so this wins;
-# templates without the flag ignore it.
+# Enable the structured reasoning output.
 model:
   chat_template_kwargs:
     enable_thinking: true

@@ -39,8 +39,7 @@ def parse_answer_confidence(output, is_multiple_choice, strict=False):
     text = re.sub(r"(?:</s>\s*)+$", "", text).strip()
     text = re.sub(r"(?:<\|im_end\|>\s*)+$", "", text).strip()
 
-    # A decimal in [0, 1] is read as a probability and mapped onto the 0-10 scale;
-    # upstream's integer regex reads "0.9" as 0, which the reward pays for wrong answers.
+    # Map decimal probabilities in [0, 1] onto the 0-10 confidence scale.
     conf_re = r"-?\d+(?:\.\d+)?"
     main_pattern = re.compile(
         rf"Answer\s*:\s*(?P<answer>.*?)\s*(?:,|\n|\r\n)\s*Confidence\s*:\s*(?P<confidence>{conf_re})\b",
@@ -54,8 +53,7 @@ def parse_answer_confidence(output, is_multiple_choice, strict=False):
             return value * 10.0
         return value
 
-    # Fallback: extract the fields independently. strict skips it, as upstream does,
-    # since it reads "Answer: Confidence: 0" as the answer "Confidence: 0".
+    # Non-strict mode can recover the answer and confidence fields independently.
     if not match:
         if strict:
             return None, None
@@ -69,7 +67,7 @@ def parse_answer_confidence(output, is_multiple_choice, strict=False):
         answer = match.group("answer").strip()
         token = match.group("confidence")
         if strict and "." in token:
-            # the prompt asks for an integer: "5.0" is 5, "5.1" or "0.9" a format failure
+            # Strict mode accepts integer-valued confidence tokens.
             value = float(token)
             if not value.is_integer():
                 return None, None
@@ -81,8 +79,7 @@ def parse_answer_confidence(output, is_multiple_choice, strict=False):
     answer = re.sub(r"(?:</s>|<\|im_end\|>)\s*$", "", answer).strip()
     if not answer:
         return None, None
-    # an answer that itself holds a "Confidence:" field is an empty answer followed by
-    # a second attempt, not an answer
+    # Strict mode rejects confidence fields inside the answer.
     if strict and re.search(r"Confidence\s*:", answer, flags=re.I):
         return None, None
 

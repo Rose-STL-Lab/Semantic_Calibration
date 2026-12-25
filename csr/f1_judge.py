@@ -11,7 +11,7 @@ from typing import Sequence
 
 from .parsing import canonicalize_answer
 
-# TriviaQA official normalizer (as used by RD), kept verbatim so tokenization matches RD.
+# TriviaQA official answer normalizer.
 # https://github.com/mandarjoshi90/triviaqa/blob/master/evaluation/triviaqa_evaluation.py
 def normalize_answer(s: str) -> str:
     def remove_articles(text):
@@ -47,7 +47,7 @@ def f1_score(prediction: str, ground_truth: str) -> float:
 
 
 def f1_score_aliases(prediction, aliases: Sequence[str]) -> float:
-    # best F1 over the aliases, as RD does
+    # Maximum token F1 over the answer aliases.
     if prediction is None:
         return 0.0
     scores = [f1_score(prediction, a) for a in aliases if a is not None]

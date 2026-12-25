@@ -7,14 +7,14 @@ judge:
   # the rollout-vs-rollout equivalence call with token F1 (csr/f1_judge.py) -- the
   # CSR-F1 configuration. --set judge.equivalence=f1
   equivalence: llm
-  f1_threshold: 0.5          # reported taus: 0.50 Llama/Mistral, 0.80 Qwen
+  f1_threshold: 0.5          # model configs may override this threshold
 
   model_id: gpt-4.1-nano
   temperature: 0.0
   max_tokens: 16             # the prompts answer with one word
   max_retries: 2             # passes over unreadable replies; also retries per failed request
   sleep_sec: 1.5
-  # the SDK default (600 s) lets one stalled request hold up a batch
+  # Per-request timeout in seconds.
   request_timeout_sec: 20
   client_max_retries: 1
   # null = the hosted OpenAI endpoint. For a local server instead, e.g.

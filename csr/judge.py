@@ -16,7 +16,7 @@ from typing import Sequence
 import openai
 from openai import AzureOpenAI, OpenAI
 
-# a wrong key, model id or permission fails every call; stop instead of scoring all 0
+# Non-retryable API errors.
 _FATAL_ERRORS = (openai.AuthenticationError, openai.PermissionDeniedError,
                  openai.NotFoundError)
 
@@ -76,7 +76,7 @@ class Judge:
         self.sleep_sec = float(judge_cfg.get("sleep_sec", 1.5))
         self.max_workers = int(judge_cfg.get("max_workers", 6))
         self.batch_size = int(judge_cfg.get("batch_size", 16))
-        # the SDK default timeout is 600 s; one stalled connection would park a batch
+        # Per-request timeout in seconds.
         self.request_timeout_sec = float(judge_cfg.get("request_timeout_sec", 20.0))
         self.client_max_retries = int(judge_cfg.get("client_max_retries", 1))
         # optional self-hosted judge (e.g. local vLLM); unset -> the API client
@@ -241,8 +241,7 @@ class Judge:
                         stats["parsed_yes" if verdict == 1 else "parsed_no"] += 1
                         self.cache.set_item(keys[idx], int(verdict))
             if first_error is not None:
-                # every request of a sizeable first pass erroring is a setup problem
-                # (bad parameter, endpoint down), not noise: stop instead of scoring 0
+                # Abort an initial batch whose API requests all fail.
                 if attempt == 0 and n_errors == len(pending) and n_errors >= 8:
                     raise RuntimeError(f"all {n_errors} judge requests failed, e.g. "
                                        f"{type(first_error).__name__}: {first_error}")
@@ -312,7 +311,7 @@ class Judge:
         return out
 
     def assert_parsed(self, max_unparsed_rate: float = 0.02) -> None:
-        """Abort before writing results if too many judge verdicts were unparsable."""
+        """Validate the unparsed-verdict rate before saving results."""
         summary = self.stats_summary()
         broken = []
         for name, stats in summary.items():

@@ -119,7 +119,7 @@ class PeriodicEvalCallback(TrainerCallback):
         step = int(state.global_step)
         if self.every_steps <= 0 or step <= 0 or step % self.every_steps:
             return
-        # the final checkpoint is scored by the formal evaluation, not here
+        # Periodic validation excludes the final checkpoint.
         if state.max_steps and step >= int(state.max_steps):
             return
         if model is None:
@@ -127,7 +127,7 @@ class PeriodicEvalCallback(TrainerCallback):
 
         try:
             self._evaluate(args, state, model, step)
-        except Exception as exc:  # validation must never kill a training run
+        except Exception as exc:  # Log validation failures and continue training.
             print(f"[validation] step {step} skipped: {type(exc).__name__}: {exc}")
 
     def _evaluate(self, args, state, model, step: int) -> None:

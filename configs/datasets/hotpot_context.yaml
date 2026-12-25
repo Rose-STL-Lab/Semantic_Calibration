@@ -1,7 +1,7 @@
 dataset:
   name: hotpot_context
 
-  # same split as `hotpot`; only the prompt differs -- it carries the distractor paragraphs
+  # HotpotQA distractor split with supporting paragraphs.
   hf:
     path: hotpot_qa
     config: distractor
@@ -18,9 +18,9 @@ dataset:
     default: |-
       Provide a concise and direct answer to the question. Use the provided context and reason step-by-step. End with 'Final answer: <answer>'.
 
-# The distractor context makes the prompt ~1500 tokens; the 1024-token default cannot hold it.
+# Context-grounded sequence settings.
 model:
-  gpu_memory_utilization: 0.35   # vLLM's share of the card; longer sequences need more room
+  gpu_memory_utilization: 0.35   # vLLM GPU memory fraction
 
 method:
   train:

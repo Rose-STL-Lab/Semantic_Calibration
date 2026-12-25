@@ -2,10 +2,8 @@
 """RLCR baseline: GRPO over an explicit think / answer / analysis / confidence
 interface, with format, exact-match and Brier rewards.
 
-Rewards and weights match upstream (Damani et al. 2025), so they are not ours to
-tune; scaled to one GPU: 8 rollouts x accum 4 against upstream's 32 x 64,
-rank-32 LoRA on an instruct backbone against their full fine-tune. HotpotQA only, since RLCR's prompt
-embeds the supporting paragraphs. Hyperparameters: configs/methods/rlcr.yaml.
+Training uses HotpotQA prompts with supporting paragraphs.
+Hyperparameters: configs/methods/rlcr.yaml.
 
     python train/train_RLCR.py --model qwen
 """
@@ -25,8 +23,7 @@ from csr.config import (add_common_args, checkpoint_dir, dump_config, load_confi
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    # both choices use RLCR's supporting-paragraph prompt (csr/rlcr.py), as upstream;
-    # there is no closed-book RLCR
+    # Both dataset choices use supporting-paragraph prompts from csr/rlcr.py.
     add_common_args(parser, with_method=False, dataset_default="hotpot",
                     dataset_choices=["hotpot", "hotpot_context"])
     parser.add_argument("--resume-from-checkpoint", dest="resume_from_checkpoint",
@@ -41,7 +38,7 @@ def main():
     seed = int(cfg["seed"])
     seed_everything(seed)
 
-    # import unsloth before trl: trl bound first gives stock GRPOConfig and NaN grads
+    # Apply Unsloth patches before importing TRL.
     import unsloth  # noqa: F401
     from trl import GRPOConfig, GRPOTrainer
 
@@ -62,8 +59,7 @@ def main():
 
     train_ds = load_hotpot(cfg, split="train")
 
-    # RLCR sets prompt and completion lengths independently (upstream does too),
-    # so the context has to be wide enough to hold both.
+    # Allocate context for the prompt and completion.
     context = max(int(train_cfg["max_seq_length"]),
                   int(train_cfg["max_prompt_length"]) + int(train_cfg["max_completion_length"]))
     model, tokenizer = load_policy(

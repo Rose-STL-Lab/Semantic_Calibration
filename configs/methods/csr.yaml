@@ -12,8 +12,7 @@ method:
     cali_w_start: 0.8              # calibration weight, ramped 0.8 -> 1.2
     cali_w_end: 1.2
     cali_w_schedule: sigmoid       # linear | sigmoid (equal endpoints = constant)
-    # Both rewards are on [0, 1]. Much larger calibration weights fragment the
-    # policy or collapse it onto one answer. TRL's default scale_rewards='group' applies.
+    # Reward range: [0, 1]. Group-relative reward scaling uses TRL's default.
     max_seq_length: 1024
     max_prompt_length: 256
     learning_rate: 5.0e-6

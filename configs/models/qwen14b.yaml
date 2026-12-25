@@ -4,7 +4,7 @@ model:
   # backbone tag in run names (and ckpt/<METHOD>/<ckpt_name>/ without --exp-name)
   ckpt_name: qwen14b
 
-  # the RLVR/RD/RLCR adapters were trained on this pre-quantized 4-bit build
+  # Quantized backbone.
   hf_id: unsloth/qwen3-14b-unsloth-bnb-4bit
   use_exact_model_name: false
 
@@ -14,14 +14,12 @@ model:
 
   verbalized_separators: [",", ";", ":", ".", "\n"]
 
-  # Qwen3 thinks by default; left on, rollouts are reasoning traces that hit
-  # max_new_tokens before answering. Off, it answers directly like Qwen2.5-7B.
+  # Direct-answer generation.
   chat_template_kwargs:
     enable_thinking: false
 
   load_in_4bit: true
-  # vLLM's share of the card, lower than 7B to leave room for training;
-  # raise it for inference-only runs
+  # vLLM GPU memory fraction.
   gpu_memory_utilization: 0.4
 
   lora:

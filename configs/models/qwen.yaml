@@ -3,22 +3,21 @@ model:
 
   # backbone tag in run names (and ckpt/<METHOD>/<ckpt_name>/ without --exp-name)
   ckpt_name: qwen7b
-  hf_id: unsloth/Qwen2.5-7B-Instruct   # fp16 re-upload of Qwen/Qwen2.5-7B-Instruct
+  hf_id: unsloth/Qwen2.5-7B-Instruct
 
   # stripped from the tail before an answer is parsed, scored or judged
   chat_end_markers:
     - "<|im_end|>"
     - "<|endoftext|>"
 
-  # Qwen often separates the two RD fields with something other than a comma
+  # Accepted RD field separators.
   verbalized_separators: [",", ";", ":", ".", "\n"]
 
-  # without this, unsloth silently loads its own *-unsloth-bnb-4bit build instead
+  # Load the exact HuggingFace model identifier.
   use_exact_model_name: true
 
   load_in_4bit: true
-  # vLLM's share of the card; 0.7 OOMs the 8-completion backward pass. Do not
-  # shrink the micro-batch below num_generations instead (grad_norm becomes NaN).
+  # vLLM GPU memory fraction.
   gpu_memory_utilization: 0.5
 
   lora:

@@ -81,8 +81,7 @@ def load_for_eval(cfg, max_seq_length: int, checkpoint: str | None = None):
         gpu_memory_utilization=float(model_cfg.get("gpu_memory_utilization", 0.7)),
         # embedding table to RAM
         offload_embedding=bool(model_cfg.get("offload_embedding", False)),
-        # e.g. {"": 0}: unsloth's "sequential" default can spill to CPU, which
-        # bitsandbytes rejects
+        # Optional explicit model device map.
         **({"device_map": model_cfg["device_map"]} if model_cfg.get("device_map") else {}),
     )
     tokenizer = _prepare_tokenizer(tokenizer)

@@ -3,7 +3,7 @@ model:
 
   # backbone tag in run names (and ckpt/<METHOD>/<ckpt_name>/ without --exp-name)
   ckpt_name: llama8b
-  hf_id: unsloth/meta-Llama-3.1-8B-Instruct   # fp16 re-upload of the gated meta-llama repo, identical weights
+  hf_id: unsloth/meta-Llama-3.1-8B-Instruct
 
   # stripped from the tail before an answer is parsed, scored or judged
   chat_end_markers:
@@ -13,12 +13,11 @@ model:
   # separators accepted between "Answer:" and "Confidence:" in the RD format
   verbalized_separators: [","]
 
-  # without this, unsloth silently loads its own *-unsloth-bnb-4bit build instead
+  # Load the exact HuggingFace model identifier.
   use_exact_model_name: true
 
   load_in_4bit: true
-  # vLLM's share of the card; 0.7 OOMs the 8-completion backward pass. Do not
-  # shrink the micro-batch below num_generations instead (grad_norm becomes NaN).
+  # vLLM GPU memory fraction.
   gpu_memory_utilization: 0.5
 
   lora:

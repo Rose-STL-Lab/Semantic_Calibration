@@ -1,8 +1,5 @@
-# The direct dependencies of csr/, train/, evaluation/, analysis/ and scripts/,
-# at the versions the paper's runs used.
-#
-# unsloth must be importable before transformers/trl for its patches to apply,
-# which csr/modeling.py relies on. Install torch first, matching your CUDA.
+# Dependencies for training, evaluation and analysis.
+# Install torch first with a build matching your CUDA version.
 
 torch==2.9.0
 unsloth==2026.3.4

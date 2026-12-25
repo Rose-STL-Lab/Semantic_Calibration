@@ -36,8 +36,7 @@ def gold_for_row(answer, index: int, batch: int, n: int):
 
 
 def row_questions(prompts, question=None) -> list[str]:
-    # prefer the dataset's question column: on context datasets the user turn starts
-    # with the passages, which the judge's truncation would keep instead of the question
+    # Use the dataset question column for judge requests on context datasets.
     if question is not None:
         if len(question) != len(prompts):
             raise ValueError(f"expected one question per prompt, got {len(question)} "
@@ -154,7 +153,7 @@ class RewardComputer:
                     owners.extend((j, i))
                     verdicts_ji.extend((verdict, verdict))
 
-                # float64: float32 leaves a residue at the s=1, q=0 endpoint
+                # Compute the smoothed pairwise BCE in float64.
                 owner_idx = torch.tensor(owners, dtype=torch.long)
                 s = torch.tensor(verdicts_ji, dtype=torch.float64)
                 q_pair = q.to(torch.float64)[owner_idx]
@@ -168,7 +167,7 @@ class RewardComputer:
                 ce_sum.scatter_add_(0, owner_idx, ce_pair)
                 count.scatter_add_(0, owner_idx, torch.ones_like(ce_pair))
 
-                # clamp_min keeps the division finite; no NaN reaches the advantages
+                # Average over readable peer verdicts.
                 has_evidence = count > 0
                 mean_ce = ce_sum / count.clamp_min(1.0)
                 per_peer = (CE_MAX - mean_ce) / DELTA_CE
@@ -182,11 +181,11 @@ class RewardComputer:
             for j, row in enumerate(indices):
                 rewards[row] = r_cal[j]
 
-        # fail here: a NaN reward otherwise surfaces much later as grad_norm=NaN
+        # Validate reward values before returning them to the trainer.
         if not torch.isfinite(rewards).all():
             raise ValueError(f"[calibration_reward] non-finite reward: {rewards.tolist()}")
 
-        # hand the verdicts to correctness_reward; the judge is not paid twice
+        # Cache correctness verdicts for correctness_reward.
         self._verdict_cache[self._batch_key(prompts, completions, answer, question)] = verdicts
         return (rewards * float(self.cali_w)).tolist()
 
@@ -203,7 +202,7 @@ class RewardComputer:
 
         answers = [normalize_for_equiv(c, self.markers) for c in completions]
         questions = self._questions(prompts, question)
-        # keep the alias list intact; format_gold renders it as the eval path does
+        # Preserve all gold-answer aliases for the judge.
         golds = [gold_for_row(answer, i, batch, n) for i in range(n)]
 
         before = int(self.judge.correctness_stats["unparsed"])

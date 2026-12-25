@@ -62,7 +62,7 @@ def main():
     cfg = load_config(args.method, args.model, args.dataset, args.overrides)
     seed_everything(int(cfg["seed"]))
 
-    # deferred: csr.generation pulls in torch, which a --help run should not pay for
+    # Load evaluation dependencies after argument parsing.
     from tqdm.auto import tqdm
 
     from csr.data import correctness_prompt_kind, load_split
@@ -86,8 +86,7 @@ def main():
     checkpoints = resolve_checkpoints(args.ckpt)
     dataset = load_split(cfg, split="eval")
 
-    # judge phase re-reads rollouts from disk, so it must not take a GPU --
-    # csr.modeling imports unsloth, which refuses to load without one
+    # Judge saved rollouts without loading the backbone.
     if args.phase == "judge":
         model = tokenizer = None
     else:
@@ -114,7 +113,7 @@ def main():
         if records:
             print(f"[resume] {len(records)} questions already done in {run.records_path}")
         if run.loaded_status != "final":
-            # verdicts a failing judge scored 0 must not survive into a resumed run
+            # Rejudge records marked with unparsable verdicts.
             flagged = [r for r in records if r.get("judge_unparsed")]
             for r in flagged:
                 for key in ("semantic_ids", "num_semantic_clusters", "semantic_entropy",

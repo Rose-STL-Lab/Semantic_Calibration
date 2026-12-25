@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""RLVR: binary correctness reward only; otherwise the same setup as CSR.
+"""RLVR: GRPO with a binary correctness reward.
 
 Hyperparameters: configs/methods/rlvr.yaml, overridable with --set.
 

@@ -70,10 +70,8 @@ def load_run(exp: str, k: int) -> list[dict]:
 
 
 def semantic_density(records: list[dict]) -> np.ndarray:
-    # deviates from Qiu et al.: kernel is the 0/1 same-cluster indicator, not
-    # DeBERTa-MNLI 1-(p_contra + 0.5 p_neutral); references are the K temperature
-    # rollouts, not diverse beam search. Without a log-prob file the weights are
-    # uniform (the unweighted variant).
+    # Same-cluster indicator kernel over the sampled rollouts.
+    # Reference weights are exp(mean token log-prob), or uniform when unavailable.
     out = []
     for rec in records:
         ids = rec["cluster"]

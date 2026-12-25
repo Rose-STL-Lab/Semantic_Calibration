@@ -29,7 +29,7 @@ EXP = {
 
 
 def load_hf_policy(cfg, adapter: str | None, load_in_4bit: bool):
-    # 4-bit NF4 with double quant, as trained and evaluated, plus its LoRA
+    # Load the backbone with optional NF4 quantization and a LoRA adapter.
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
@@ -57,8 +57,7 @@ def score_batch(model, tokenizer, pairs, device="cuda:0"):
     # mean answer log-prob for a list of (prompt_text, answer_text)
     import torch
 
-    # Tokenized apart on purpose: joining the strings first can merge the boundary
-    # into one token and shift every answer position by one.
+    # Tokenize prompt and answer separately to preserve the answer boundary.
     enc_full, n_prompt = [], []
     for prompt, answer in pairs:
         p_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]

@@ -50,8 +50,7 @@ def arithmetic(records: list[dict]) -> np.ndarray:
     return np.asarray(out)
 
 
-# departs from SIMBA-UQ: sorted sims, min_samples_leaf=5 forest, question-grouped
-# 5-fold, not depth 4 + one random 50/50 split
+# Random forest over sorted similarities with question-grouped cross-validation.
 def clf_pairs_gen(records: list[dict]) -> np.ndarray:
     # out-of-fold random-forest posterior, averaged per question
     feats, labels, groups = [], [], []

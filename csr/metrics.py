@@ -18,8 +18,7 @@ def expected_calibration_error(confidences: Sequence[float], accuracies: Sequenc
     if n == 0:
         return 0.0
 
-    # not linspace: its 0.3/0.6/0.7 edges land a ulp high, so a verbalized 0.3
-    # would fall into the bin below
+    # Equal-width bin edges on the unit interval.
     bins = np.arange(n_bins + 1) / n_bins
     ece = 0.0
     for i in range(n_bins):

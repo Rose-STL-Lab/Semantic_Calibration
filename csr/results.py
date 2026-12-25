@@ -33,8 +33,7 @@ class RunDir:
         self.loaded_status: str | None = None
 
     def check_resume(self, checkpoint: str | None) -> None:
-        # a run directory holds one checkpoint's records; resuming it with another
-        # checkpoint would report the first one's results under the second's name
+        # Validate checkpoint identity before resuming.
         try:
             with open(self.results_path, encoding="utf-8") as fh:
                 stored = json.load(fh).get("checkpoint")

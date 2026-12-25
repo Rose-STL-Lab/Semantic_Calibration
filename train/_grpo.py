@@ -32,7 +32,7 @@ def run(args: argparse.Namespace) -> None:
     seed = int(cfg["seed"])
     seed_everything(seed)
 
-    # import unsloth before trl: trl bound first gives stock GRPOConfig and NaN grads
+    # Apply Unsloth patches before importing TRL.
     import unsloth  # noqa: F401
     from trl import GRPOConfig, GRPOTrainer
 

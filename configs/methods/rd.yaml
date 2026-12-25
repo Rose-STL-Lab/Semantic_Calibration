@@ -1,6 +1,5 @@
 # Rewarding Doubt (Bani-Harouni et al., 2025): PPO with a clipped log-loss on
-# the verbalized confidence. Training runs in the upstream RD conda environment
-# (requirements-rd.txt); evaluation runs in the normal `csr` environment.
+# verbalized confidence. Training uses requirements-rd.txt; evaluation uses csr.
 method:
   name: RD
   system_prompt: |-
@@ -27,25 +26,21 @@ method:
     shuffle_seed: 42
 
     ppo_max_new_tokens: 500
-    # Temperature of the stage-2 (confidence) generation PPO trains on. 1.0 samples
-    # from the policy PPO scores; null uses each model's generation_config (upstream).
+    # Stage-2 confidence sampling temperature; null uses the model's generation_config.
     ppo_temperature: 1.0
-    # Disables Qwen2.5's inherited repetition_penalty 1.05: PPO scores unpenalized
-    # logits. null keeps the model's own setting.
+    # Confidence-sampling repetition penalty; null uses the model's setting.
     ppo_repetition_penalty: 1.0
 
-    # Stop stage 1 at " Confidence" as upstream does, so the PPO response is the
-    # confidence and that token receives the gradient. false lets stage 1 run to EOS.
+    # Stop stage 1 at the confidence prefix; false runs it to EOS.
     confidence_stop: true
 
-    # horizon of TRL's adaptive KL controller; 10000 (upstream) adapts slowly
+    # Adaptive KL-controller horizon.
     kl_horizon: 10000
 
-    # Gradient-norm clip for the PPO update; null (no clipping) is upstream.
+    # PPO gradient-norm clipping; null disables clipping.
     max_grad_norm: null
 
-    # Training parser matches upstream's single regex: malformed outputs such as
-    # "Answer: Confidence: 0" are format failures. Comma and newline separators pass.
+    # Require valid Answer/Confidence fields with a comma or newline separator.
     strict_format: true
 
     # TRL's per-step early stop on the policy KL between PPO epochs.
@@ -53,12 +48,11 @@ method:
     ppo_target_kl: 1.0
 
     # samples per PPO update = mini_batch_size * gradient_accumulation_steps;
-    # null = batch_size / 2 with no accumulation (upstream)
+    # null = batch_size / 2
     ppo_mini_batch_size: null
     ppo_gradient_accumulation_steps: 1
 
-    # Generate one prompt at a time (no padding) instead of batching. false is upstream
-    # and what the paper's runs used.
+    # true generates each prompt separately without padding.
     unpadded_generation: false
 
     # sampling for the periodic train/validation generations, not the PPO rollouts
@@ -75,8 +69,7 @@ method:
     max_seq_length: 1024
     ece_bins: 10
 
-# RD's output format leaves no room for a reasoning trace. Ignored by templates
-# without the flag.
+# Answer-and-confidence generation without a thinking trace.
 model:
   chat_template_kwargs:
     enable_thinking: false

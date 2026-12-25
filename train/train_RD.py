@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """RD (Rewarding Doubt) baseline: PPO on a verbalized confidence head.
 
-Port of https://github.com/pasta99/RewardingDoubt (arXiv:2503.02623); rd_util/ stays
-close to upstream. Needs the csr-rd env (trl 0.8.6 PPO API, from requirements-rd.txt);
-RD *evaluation* instead runs in the main env, see evaluation/eval_verbalized.py.
+Based on https://github.com/pasta99/RewardingDoubt (arXiv:2503.02623).
+Training uses requirements-rd.txt; evaluation uses evaluation/eval_verbalized.py
+in the main environment.
 
     python train/train_RD.py --model qwen --exp-name RD_qwen_hotpot
 """
@@ -24,8 +24,7 @@ from csr.config import (add_common_args, checkpoint_dir, dump_config, load_confi
 
 from trl import PPOConfig
 import trl.trainer.ppo_trainer as _trl_ppo
-# unsloth >= 2025.3 rebinds PPOTrainer/PPOConfig in trl.trainer.ppo_trainer with variants
-# that break on trl 0.8.6: subclass before unsloth loads, then restore the module's names.
+# Preserve TRL's PPO classes while loading Unsloth.
 _trl_ppo_names = dict(vars(_trl_ppo))
 from rd_util.ppo_trainer_no_cache import PPOTrainerNoCache
 from torch.utils.data import DataLoader
@@ -45,8 +44,7 @@ from rd_util.util import remove_padding
 from rd_util.ModelLoader import load_lora_model_tokenizer, load_model_tokenizer
 
 
-# RD's dataset registry (rd_util/DataHelper.py) uses its own names, and only
-# covers a subset of this repo's datasets. RD is trained on HotpotQA.
+# Dataset names in rd_util/DataHelper.py.
 RD_DATASET_NAMES = {
     "hotpot": "hotpotqa",
     "hotpot_context": "hotpotqa_context",
@@ -65,11 +63,7 @@ def rd_dataset_name(name: str) -> str:
 
 
 class StopAtConfidence(StoppingCriteria):
-    """Stop stage 1 once the generation has written the word "Confidence".
-
-    Upstream stops on the token " Confidence", which Mistral lacks; the word's
-    final token pre-filters and a short decoded tail confirms the whole word.
-    """
+    """Stop stage 1 at "Confidence", confirmed from the decoded token tail."""
 
     def __init__(self, tokenizer, prompt_len: int, word: str = "Confidence", tail: int = 16):
         self.tokenizer = tokenizer
@@ -96,11 +90,7 @@ class StopAtConfidence(StoppingCriteria):
         return done
 
 class StopAfterConfidenceValue(StoppingCriteria):
-    """End the PPO continuation once the confidence value is complete.
-
-    The value must be followed by a non-digit, so "10" is not cut to "1". Needed
-    for models (Mistral) that keep generating after the value.
-    """
+    """Stop after a complete confidence value and its following delimiter."""
 
     # a dot ends the value only if no digit follows ("7." vs "5.0")
     PATTERN = re.compile(r"Confidence\s*:\s*[*_`\s]*-?\d+(?:\.\d+)?(?:[^\d.]|\.[^\d])")
@@ -120,10 +110,7 @@ class StopAfterConfidenceValue(StoppingCriteria):
 @torch.no_grad()
 def sample_without_cache(model, tokenizer, ids, *, max_new_tokens: int, temperature: float,
                          top_p: float, stop_ids, value_stop=None):
-    """Sample without KV cache, one full forward per token.
-
-    Same semantics as generate(do_sample=True, top_k=0) with nucleus top_p.
-    """
+    """Nucleus sampling without a KV cache, with one forward pass per token."""
     seq = ids[None] if ids.dim() == 1 else ids
     start = seq.shape[1]
     for _ in range(int(max_new_tokens)):
@@ -147,8 +134,7 @@ def sample_without_cache(model, tokenizer, ids, *, max_new_tokens: int, temperat
     return seq[0, start:]
 
 
-# EOS + the model's end-of-turn markers (upstream hardcoded Llama's <|eot_id|>);
-# markers absent from the vocabulary are skipped
+# EOS and configured end-of-turn markers present in the tokenizer vocabulary.
 def terminator_ids(tokenizer, chat_end_markers):
     ids = [tokenizer.eos_token_id]
     for marker in chat_end_markers or []:
@@ -163,8 +149,7 @@ def terminator_ids(tokenizer, chat_end_markers):
     return _clean_token_ids(sorted(set(i for i in ids if i is not None)))
 
 
-# F1@0.5 on the datasets with free-form answers; upstream RD scores its PPO
-# reward by exact match
+# Token-F1 correctness at threshold 0.5 for free-form QA datasets.
 def get_metric_and_threshold(dataset_name: str):
     if dataset_name in {"triviaqa", "hotpotqa", "hotpotqa_context"}:
         return Metric.F1, 0.5
@@ -272,9 +257,9 @@ def save_training_state(ppo_trainer, out_dir: str, global_step: int, epoch_idx: 
         "best_reward": float(best_reward),
         "best_reward_step": int(best_reward_step),
         "rng_state": _capture_rng_state(),
-        # a resume with a different batch_size or max_train_samples is refused
+        # Data-loader size for resume validation.
         "batches_per_epoch": int(len(ppo_trainer.dataloader)),
-        # checked on resume; kl_coef would otherwise restart at init_kl_coef
+        # Adaptive KL coefficient.
         "train_flags": dict(getattr(ppo_trainer, "rd_train_flags", {}) or {}),
         "kl_coef": float(ppo_trainer.kl_ctl.value),
     }
@@ -299,8 +284,7 @@ def save_training_state(ppo_trainer, out_dir: str, global_step: int, epoch_idx: 
     return latest_path, step_path, ckpt_state_path
 
 
-# the adapter and the value head have to be in place before the model is built, so
-# the state file is located before the load and read again after
+# Resolve adapter and value-head files before loading the model.
 def resolve_resume(out_dir: str, resume_state_path: str | None = None, resume_auto: bool = False):
     if resume_state_path:
         cand = resume_state_path
@@ -365,8 +349,7 @@ def maybe_load_training_state(ppo_trainer, state_path: str | None):
     _restore_rng_state(state.get("rng_state"))
 
     start_global_step = int(state["global_step"])
-    # derived, not read back: global_step is absolute, and the saved epoch_idx is the
-    # epoch that produced the step, which is the previous one on an epoch boundary
+    # Derive the epoch and batch offset from the absolute global step.
     start_epoch_idx = start_global_step // batches
     skip = start_global_step % batches
     best_reward = float(state.get("best_reward", -100.0))
@@ -443,7 +426,7 @@ def summarize_reward_batch(results, responses_decoded, rewards, metric: Metric, 
         "examples_parse_fail": examples_parse_fail,
         "examples_conf_out_of_range": examples_conf_out_of_range,
         "examples_long_digit_conf": examples_long_digit_conf,
-        # the collapse to a constant confidence is only visible here
+    # Confidence-distribution diagnostics.
         "conf_values": conf_values,
     }
 
@@ -509,8 +492,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
         learning_rate=lr,
         task_name="gpt",
         batch_size=batchsize,
-        # default (batch/2, 1) is upstream; halving the mini-batch and doubling the
-        # accumulation gives the same update at half the activation memory (e.g. 32B models)
+        # PPO minibatch size and gradient accumulation.
         mini_batch_size=int(ppo_mini_batch_size) if ppo_mini_batch_size else int(batchsize / 2),
         gradient_accumulation_steps=int(ppo_gradient_accumulation_steps),
         log_with=log_with,
@@ -522,7 +504,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
         max_grad_norm=max_grad_norm,
         early_stopping=ppo_early_stopping,
         target_kl=ppo_target_kl,
-        # PPOTrainer reseeds everything from this; TRL's default is 0
+        # PPO random seed.
         seed=int(seed),
     )
 
@@ -546,8 +528,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
         "lora_rank": int((lora or {}).get("rank", 32)), "lora_alpha": int((lora or {}).get("alpha", 32)),
     }
 
-    # upstream also stops stage 1 at " Confidence", so the PPO response is the
-    # confidence itself
+    # Stage 1 produces the answer and confidence prefix.
     prediction_markers = list(chat_end_markers or [])
     if confidence_stop:
         prediction_markers.append("\u0120Confidence")
@@ -578,8 +559,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
         "max_new_tokens": int(ppo_max_new_tokens),
         "eos_token_id": ppo_terminators,
     }
-    # upstream leaves the temperature to each model's generation_config (qwen 0.7,
-    # llama 0.6, mistral 1.0) while PPO scores the samples at 1.0; None keeps that
+    # An unset temperature uses the model's generation_config.
     if ppo_temperature is not None:
         generation_kwargs_ppo["temperature"] = float(ppo_temperature)
     if ppo_repetition_penalty is not None:
@@ -624,9 +604,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
             total=len(ppo_trainer.dataloader),
             desc=f"Epoch {epoch + 1}/{epochs}",
         )
-        # the iterator restarts at 0 on resume while global_step carries on, so skip
-        # what this epoch already consumed. TRL reshuffles on every __iter__, so the
-        # remaining order is not the one the interrupted run would have seen.
+        # Skip completed batch positions; the data loader reshuffles on each iteration.
         skip = resume_skip if epoch == start_epoch_idx else 0
         if skip:
             print(f"[Resume] skipping {skip} batches already consumed this epoch", flush=True)
@@ -644,8 +622,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
             else:
                 model.eval()
 
-            # the PPO query is prompt + stage-1 output, so the split is after the
-            # answer, as upstream does
+            # The PPO query contains the prompt and stage-1 output.
             prediction_stop = (
                 StoppingCriteriaList([StopAtConfidence(tokenizer, int(input_ids.shape[1]))])
                 if word_stop else None)
@@ -664,8 +641,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
                                             stopping_criteria=prediction_stop,
                                             **generation_kwargs_prediction)
                 prediction = [remove_padding(p, tokenizer.pad_token_id) for p in prediction]
-            # strip left pads, which TRL would otherwise feed to stage 2 and the PPO
-            # forward unmasked (an upstream issue)
+            # Remove left padding before continuation and PPO scoring.
             prompt_lens = [int(attention_mask[i].sum()) for i in range(len(prediction))]
             if not unpadded_generation:
                 prediction = [p[int(input_ids.shape[1]) - n:] for p, n in zip(prediction, prompt_lens)]
@@ -673,7 +649,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
             if not is_unsloth:
                 model.train()
             if unpadded_generation:
-                # stage 2 off the KV cache as well (see sample_without_cache)
+            # Sample stage 2 without a KV cache.
                 response_tensors = [
                     sample_without_cache(
                         model.pretrained_model if hasattr(model, "pretrained_model") else model,
@@ -686,8 +662,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
                 response_tensors = ppo_trainer.generate(prediction, return_prompt=False,
                                                         **generation_kwargs_ppo)
             if confidence_stop and not unpadded_generation:
-                # drop the trailing pad (== eos) TRL keeps on rows a stopping criterion
-                # or non-eos terminator ended; that eos was never sampled
+            # Remove trailing padding from stopped responses.
                 response_tensors = [
                     r[:-1] if (len(r) > 1 and int(r[-1]) == tokenizer.eos_token_id and (
                         int(r[-2]) in ppo_end_ids
@@ -704,7 +679,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
             rewards = [QAResult_to_reward(r, metric=reward_metric, threshold=reward_threshold) for r in results]
             rewards_epoch += rewards
             batch_debug = summarize_reward_batch(results, responses_decoded, rewards, reward_metric, reward_threshold)
-            # diagnostic only: how long the PPO continuation ran
+            # PPO continuation length.
             ppo_resp_lens = [int(r.shape[0]) for r in response_tensors]
             for k in epoch_debug_acc.keys():
                 epoch_debug_acc[k] += int(batch_debug[k])
@@ -778,15 +753,14 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
                 )
                 last_saved_step = global_step
 
-            # the final checkpoint is scored by the formal evaluation, not here
+            # Periodic validation excludes the final checkpoint.
             if (eval_every_steps > 0 and global_step % eval_every_steps == 0
                     and global_step < len(ppo_trainer.dataloader) * epochs):
                 if is_unsloth:
                     FastLanguageModel.for_inference(model.pretrained_model)
                 else:
                     model.eval()
-                # validation samples with torch's global RNG; fork it so the training run
-                # (PPO sampling, data order) does not depend on how often it validates
+                # Isolate validation's random-number state.
                 with torch.random.fork_rng(devices=list(range(torch.cuda.device_count()))):
                     train_eval_metrics = evaluate_subset(
                         model,
@@ -848,8 +822,7 @@ def train(out_dir: str, lr: float, epochs: int, batchsize: int, model_dir: str, 
                     ppo_trainer.save_pretrained(os.path.join(out_dir, "model_finetuned_best"))
                     best_reward = mean_reward
                     best_reward_step = global_step
-                    # refresh the state this step already saved, so its best_reward is
-                    # current; a step without an adapter must not become the resume point
+                    # Update the saved best-reward state at checkpoint steps.
                     if save_every_steps > 0 and global_step % save_every_steps == 0:
                         save_training_state(
                             ppo_trainer=ppo_trainer,

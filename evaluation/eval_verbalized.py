@@ -93,7 +93,7 @@ def main():
         n = len(dataset)
         records = run.load_records(limit=n)
         if run.loaded_status != "final":
-            # resume before the first answer a failing judge scored 0, and redo it
+            # Resume from the first record with an unparsable judge verdict.
             bad = next((i for i, r in enumerate(records) if r.get("judge_unparsed")), None)
             if bad is not None:
                 print(f"[resume] records from {bad} on are redone: the judge could not "
